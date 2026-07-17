@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { Hono } from 'hono'
 import { serveStatic } from 'hono/bun'
+import { boardsApi } from './boards/routes'
 import { projectsApi } from './projects/routes'
 
 const app = new Hono()
@@ -17,6 +18,7 @@ const api = new Hono().get('/health', (c) => {
   return c.json(body)
 })
 api.route('/projects', projectsApi)
+api.route('/boards', boardsApi)
 app.route('/api', api)
 
 // Production: serve the built web bundle (packages/web/dist) with SPA fallback.

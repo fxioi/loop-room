@@ -8,6 +8,7 @@ mkdirSync(dataDir, { recursive: true })
 export const db = new Database(resolve(dataDir, 'loop-room.db'), { create: true })
 
 db.run('PRAGMA journal_mode = WAL')
+db.run('PRAGMA foreign_keys = ON')
 
 db.run(`
   CREATE TABLE IF NOT EXISTS projects (
@@ -27,3 +28,16 @@ const projectColumns = db.query('PRAGMA table_info(projects)').all() as {
 if (!projectColumns.some((col) => col.name === 'archived_at')) {
   db.run('ALTER TABLE projects ADD COLUMN archived_at TEXT')
 }
+
+db.run(`
+  CREATE TABLE IF NOT EXISTS boards (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id),
+    name TEXT NOT NULL,
+    description TEXT,
+    archived_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )
+`)
+db.run('CREATE INDEX IF NOT EXISTS idx_boards_project ON boards(project_id)')

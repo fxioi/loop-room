@@ -5,9 +5,11 @@ import { computed, onMounted, shallowRef } from 'vue'
 import AppModal from '@/components/AppModal.vue'
 import ProjectFormModal from '@/components/ProjectFormModal.vue'
 import { useProjectsStore } from '@/stores/projects'
+import { useTopbarStore } from '@/stores/topbar'
 
 const store = useProjectsStore()
 const { projects, loading, error, viewingArchived } = storeToRefs(store)
+const topbar = useTopbarStore()
 
 const query = shallowRef('')
 const filtered = computed(() => {
@@ -24,6 +26,7 @@ const archiving = shallowRef(false)
 const archiveError = shallowRef<string | null>(null)
 
 onMounted(() => {
+  topbar.setCrumbs([{ label: 'Projects' }])
   void store.fetchAll()
 })
 
@@ -101,7 +104,11 @@ async function confirmArchive(): Promise<void> {
 
   <div v-else class="grid">
     <article v-for="p in filtered" :key="p.id" class="project panel" :class="{ archived: viewingArchived }">
-      <div class="head">
+      <router-link v-if="!viewingArchived" class="head head-link" :to="`/projects/${p.id}`">
+        <div class="name">{{ p.name }}</div>
+        <div class="path mono">{{ p.path }}</div>
+      </router-link>
+      <div v-else class="head">
         <div class="name">{{ p.name }}</div>
         <div class="path mono">{{ p.path }}</div>
       </div>
@@ -163,6 +170,8 @@ async function confirmArchive(): Promise<void> {
 .project.archived { opacity: 0.72; }
 
 .head .name { font-weight: 510; color: var(--bone); font-size: 14px; }
+.head-link { display: block; border-radius: var(--r-input); }
+.head-link:hover .name { color: var(--lime); }
 .head .path { font-size: 11px; color: var(--ash); margin-top: 2px; }
 
 .desc {

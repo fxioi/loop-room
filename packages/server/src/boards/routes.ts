@@ -1,5 +1,6 @@
-import { updateBoardSchema } from '@loop-room/shared'
+import { updateBoardSchema, createCardSchema } from '@loop-room/shared'
 import { Hono } from 'hono'
+import * as cardStore from '../cards/store'
 import * as store from './store'
 
 export const boardsApi = new Hono()
@@ -27,4 +28,23 @@ export const boardsApi = new Hono()
     const board = store.unarchiveBoard(c.req.param('id'))
     if (!board) return c.json({ error: 'Board not found' }, 404)
     return c.json(board)
+  })
+  .get('/:boardId/cards', (c) => {
+    if (!store.getBoard(c.req.param('boardId'))) {
+      return c.json({ error: 'Board not found' }, 404)
+    }
+    return c.json(
+      cardStore.listCards(c.req.param('boardId'), c.req.query('archived') === 'true'),
+    )
+  })
+  .post('/:boardId/cards', async (c) => {
+    if (!store.getBoard(c.req.param('boardId'))) {
+      return c.json({ error: 'Board not found' }, 404)
+    }
+    const body = await c.req.json().catch(() => null)
+    const parsed = createCardSchema.safeParse(body)
+    if (!parsed.success) {
+      return c.json({ error: 'Validation failed', issues: parsed.error.issues }, 400)
+    }
+    return c.json(cardStore.insertCard(c.req.param('boardId'), parsed.data), 201)
   })

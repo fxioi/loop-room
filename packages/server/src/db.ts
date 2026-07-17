@@ -41,3 +41,23 @@ db.run(`
   )
 `)
 db.run('CREATE INDEX IF NOT EXISTS idx_boards_project ON boards(project_id)')
+
+db.run(`
+  CREATE TABLE IF NOT EXISTS cards (
+    id TEXT PRIMARY KEY,
+    board_id TEXT NOT NULL REFERENCES boards(id),
+    title TEXT NOT NULL,
+    goal TEXT,
+    category TEXT,
+    status TEXT NOT NULL DEFAULT 'backlog',
+    position INTEGER NOT NULL DEFAULT 0,
+    done_condition TEXT NOT NULL DEFAULT '[]',
+    max_iterations INTEGER NOT NULL DEFAULT 8,
+    max_tokens INTEGER NOT NULL DEFAULT 500000,
+    max_minutes INTEGER NOT NULL DEFAULT 45,
+    archived_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )
+`)
+db.run('CREATE INDEX IF NOT EXISTS idx_cards_board ON cards(board_id)')

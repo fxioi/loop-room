@@ -1,0 +1,319 @@
+<script setup lang="ts">
+import type { Card, CardStatus, Project } from '@loop-room/shared'
+import { CARD_STATUSES, HUMAN_STATUSES } from '@loop-room/shared'
+import { storeToRefs } from 'pinia'
+import { computed, onMounted, shallowRef, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { api } from '@/api/client'
+import CardFormModal from '@/components/CardFormModal.vue'
+import { useCardsStore } from '@/stores/cards'
+import { useTopbarStore } from '@/stores/topbar'
+
+const route = useRoute()
+const boardId = route.params.boardId as string
+
+const store = useCardsStore()
+const { cards, loading, error, viewingArchived, currentBoard, boardError } =
+  storeToRefs(store)
+const topbar = useTopbarStore()
+
+const project = shallowRef<Project | null>(null)
+
+watch(
+  [currentBoard, project],
+  ([board, proj]) => {
+    topbar.setCrumbs([
+      { label: 'Projects', to: '/' },
+      board
+        ? { label: proj?.name ?? '…', to: `/projects/${board.projectId}` }
+        : { label: 'Unknown board' },
+      ...(board ? [{ label: board.name }] : []),
+    ])
+  },
+  { immediate: true },
+)
+
+onMounted(async () => {
+  await store.loadBoard(boardId)
+  if (store.currentBoard) {
+    project.value = await api.getProject(store.currentBoard.projectId).catch(() => null)
+    void store.fetchAll(boardId)
+  }
+})
+
+const byStatus = computed<Record<CardStatus, Card[]>>(() => {
+  const grouped: Record<CardStatus, Card[]> = {
+    backlog: [],
+    ready: [],
+    running: [],
+    verifying: [],
+    review: [],
+    blocked: [],
+    done: [],
+  }
+  for (const card of cards.value) grouped[card.status].push(card)
+  return grouped
+})
+
+/* ---------- drag & drop between human columns ---------- */
+
+const dragging = shallowRef<Card | null>(null)
+const dropIndex = shallowRef<number | null>(null)
+const dropStatus = shallowRef<CardStatus | null>(null)
+
+function canDrag(): boolean {
+  return !viewingArchived.value
+}
+
+function onDragStart(card: Card, event: DragEvent): void {
+  if (!canDrag()) return
+  dragging.value = card
+  event.dataTransfer?.setData('text/plain', card.id)
+  if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move'
+}
+
+function indexFromPointer(status: CardStatus, event: DragEvent): number {
+  const columnCards = byStatus.value[status]
+  const elements = Array.from(
+    (event.currentTarget as HTMLElement).querySelectorAll('.kcard'),
+  )
+  for (let i = 0; i < elements.length; i++) {
+    const el = elements[i]
+    if (!el) continue
+    const rect = el.getBoundingClientRect()
+    if (event.clientY < rect.top + rect.height / 2) return i
+  }
+  return columnCards.length
+}
+
+function onDragOver(status: CardStatus, event: DragEvent): void {
+  if (!dragging.value || !(HUMAN_STATUSES as readonly string[]).includes(status)) return
+  event.preventDefault()
+  dropStatus.value = status
+  dropIndex.value = indexFromPointer(status, event)
+}
+
+async function onDrop(status: CardStatus, event: DragEvent): Promise<void> {
+  event.preventDefault()
+  const card = dragging.value
+  clearDrag()
+  if (!card || !(HUMAN_STATUSES as readonly string[]).includes(status)) return
+  let index = indexFromPointer(status, event)
+  if (card.status === status) {
+    // indexFromPointer counts the dragged card itself; convert to its
+    // without-card position and skip no-op drops.
+    const column = byStatus.value[status]
+    const currentIndex = column.findIndex((c) => c.id === card.id)
+    if (index > currentIndex) index -= 1
+    if (index === currentIndex) return
+  }
+  await store.move(boardId, card.id, {
+    status: status as 'backlog' | 'ready',
+    index,
+  })
+}
+
+function clearDrag(): void {
+  dragging.value = null
+  dropIndex.value = null
+  dropStatus.value = null
+}
+
+/* ---------- modal ---------- */
+
+const formTarget = shallowRef<Card | 'create' | null>(null)
+</script>
+
+<template>
+  <Teleport to="#topbar-actions">
+    <template v-if="!boardError">
+      <span class="view-toggle" role="tablist">
+        <button
+          class="toggle-btn"
+          :class="{ active: !viewingArchived }"
+          @click="store.setViewingArchived(boardId, false)"
+        >
+          Active
+        </button>
+        <button
+          class="toggle-btn"
+          :class="{ active: viewingArchived }"
+          @click="store.setViewingArchived(boardId, true)"
+        >
+          Archived
+        </button>
+      </span>
+      <button v-if="!viewingArchived" class="btn btn-primary" @click="formTarget = 'create'">
+        New card
+      </button>
+    </template>
+  </Teleport>
+
+  <div v-if="boardError" class="panel empty">
+    <h2>Board not found</h2>
+    <p class="muted">This board does not exist or was removed.</p>
+    <router-link to="/" class="btn">Back to projects</router-link>
+  </div>
+
+  <p v-else-if="loading" class="muted">Loading cards…</p>
+
+  <div v-else-if="error" class="panel empty">
+    <p class="muted">Failed to load cards: {{ error }}</p>
+    <button class="btn" @click="store.fetchAll(boardId, true)">Retry</button>
+  </div>
+
+  <div v-else class="board-scroll">
+    <div
+      v-for="status in CARD_STATUSES"
+      :key="status"
+      class="col"
+      :class="{
+        droppable: dragging && (HUMAN_STATUSES as readonly string[]).includes(status),
+        'drop-target': dropStatus === status,
+      }"
+      @dragover="onDragOver(status, $event)"
+      @drop="onDrop(status, $event)"
+    >
+      <div class="col-head">
+        <span class="col-dot" :style="{ background: `var(--st-${status})` }" />
+        <span class="col-name">{{ status }}</span>
+        <span class="n">{{ byStatus[status].length }}</span>
+        <button
+          v-if="!viewingArchived && (HUMAN_STATUSES as readonly string[]).includes(status)"
+          class="add"
+          @click="formTarget = 'create'"
+        >
+          +
+        </button>
+      </div>
+      <div class="col-body">
+        <article
+          v-for="(card, i) in byStatus[status]"
+          :key="card.id"
+          class="kcard panel"
+          :class="{
+            dragging: dragging?.id === card.id,
+            'drop-before':
+              dropStatus === status && dropIndex === i && dragging?.id !== card.id,
+          }"
+          :draggable="canDrag()"
+          @dragstart="onDragStart(card, $event)"
+          @dragend="clearDrag"
+          @click="viewingArchived ? null : (formTarget = card)"
+        >
+          <div class="title">{{ card.title }}</div>
+          <div class="meta">
+            <span v-if="card.category" class="chip">{{ card.category }}</span>
+            <span v-if="card.doneCondition.length === 0" class="badge">no verifier</span>
+            <span v-else class="chip mono">{{ card.doneCondition[0] }}<template v-if="card.doneCondition.length > 1"> +{{ card.doneCondition.length - 1 }}</template></span>
+            <span class="badge">{{ card.maxIterations }}×{{ Math.round(card.maxTokens / 1000) }}k</span>
+          </div>
+          <button
+            v-if="viewingArchived"
+            class="btn btn-sm unarchive"
+            @click.stop="store.unarchive(card.id)"
+          >
+            Unarchive
+          </button>
+        </article>
+        <p v-if="byStatus[status].length === 0" class="col-empty muted">—</p>
+      </div>
+    </div>
+  </div>
+
+  <CardFormModal
+    v-if="formTarget !== null"
+    :card="formTarget === 'create' ? null : formTarget"
+    :board-id="boardId"
+    @close="formTarget = null"
+  />
+</template>
+
+<style scoped>
+.board-scroll {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  overflow-x: auto;
+  padding-bottom: 12px;
+}
+
+.col {
+  width: 280px;
+  flex-shrink: 0;
+  border-radius: var(--r-card);
+  transition: background 0.12s ease;
+}
+.col.droppable { background: rgb(255 255 255 / 0.015); }
+.col.drop-target { background: rgb(228 242 34 / 0.04); }
+
+.col-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px 10px;
+  font-size: 12px;
+  font-weight: 510;
+  color: var(--fog);
+  text-transform: capitalize;
+}
+.col-dot { width: 7px; height: 7px; border-radius: 9999px; }
+.col-head .n { color: var(--ash); font-family: var(--font-mono); font-size: 11px; }
+.col-head .add {
+  margin-left: auto;
+  border: none;
+  background: transparent;
+  color: var(--ash);
+  font-size: 14px;
+  cursor: pointer;
+  padding: 0 4px;
+  border-radius: var(--r-input);
+}
+.col-head .add:hover { color: var(--mist); background: var(--obsidian); }
+
+.col-body { display: flex; flex-direction: column; gap: 8px; min-height: 40px; }
+.col-empty { margin: 0; padding: 0 6px; font-size: 12px; }
+
+.kcard {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: pointer;
+  border-top: 2px solid transparent;
+}
+.kcard:hover { border-color: var(--smoke); }
+.kcard.dragging { opacity: 0.4; }
+.kcard.drop-before { border-top-color: var(--lime); }
+
+.title { font-size: 13px; font-weight: 510; color: var(--mist); line-height: 1.4; }
+.meta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.unarchive { align-self: flex-start; }
+
+.empty {
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.view-toggle {
+  display: inline-flex;
+  border: 1px solid var(--graphite);
+  border-radius: var(--r-input);
+  overflow: hidden;
+}
+.toggle-btn {
+  border: none;
+  background: transparent;
+  color: var(--ash);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 510;
+  padding: 5px 12px;
+  cursor: pointer;
+}
+.toggle-btn:hover { color: var(--mist); }
+.toggle-btn.active { background: var(--obsidian); color: var(--bone); }
+</style>

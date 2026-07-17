@@ -41,6 +41,96 @@ export interface Board {
   updatedAt: string
 }
 
+/**
+ * The fixed loop state machine — plan-A columns.
+ * backlog/ready are human-managed; the rest are owned by the (future)
+ * runner and driven by external verifier exit codes, never by the model.
+ */
+export const CARD_STATUSES = [
+  'backlog',
+  'ready',
+  'running',
+  'verifying',
+  'review',
+  'blocked',
+  'done',
+] as const
+export type CardStatus = (typeof CARD_STATUSES)[number]
+
+/** Statuses a human may move cards between today. */
+export const HUMAN_STATUSES = ['backlog', 'ready'] as const
+export type HumanStatus = (typeof HUMAN_STATUSES)[number]
+
+export const DEFAULT_CARD_BUDGET = {
+  maxIterations: 8,
+  maxTokens: 500_000,
+  maxMinutes: 45,
+} as const
+
+/** A card is an executable loop spec, not a plain todo. */
+export interface Card {
+  id: string
+  boardId: string
+  title: string
+  /** Task goal handed to the agent. */
+  goal: string | null
+  /** Free-form category label; the category panel is future work. */
+  category: string | null
+  status: CardStatus
+  /** Ordering inside the status column, 0-based and reindexed on move. */
+  position: number
+  /** External verifier commands; a card without any cannot auto-run. */
+  doneCondition: string[]
+  maxIterations: number
+  maxTokens: number
+  maxMinutes: number
+  archivedAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+const commandList = z.array(z.string().trim().min(1).max(500)).max(20)
+const budgetFields = {
+  maxIterations: z.number().int().min(1).max(50),
+  maxTokens: z.number().int().min(1000).max(10_000_000),
+  maxMinutes: z.number().int().min(1).max(600),
+}
+
+/** POST /api/boards/:boardId/cards body. */
+export const createCardSchema = z.object({
+  title: z.string().trim().min(1, 'Title is required').max(200),
+  goal: z.string().trim().max(10_000).optional(),
+  category: z.string().trim().max(60).optional(),
+  doneCondition: commandList.optional(),
+  maxIterations: budgetFields.maxIterations.optional(),
+  maxTokens: budgetFields.maxTokens.optional(),
+  maxMinutes: budgetFields.maxMinutes.optional(),
+})
+export type CreateCardInput = z.infer<typeof createCardSchema>
+
+/** PATCH /api/cards/:id body. Null clears goal/category. Status moves via /move only. */
+export const updateCardSchema = z
+  .object({
+    title: z.string().trim().min(1).max(200).optional(),
+    goal: z.string().trim().max(10_000).nullish(),
+    category: z.string().trim().max(60).nullish(),
+    doneCondition: commandList.optional(),
+    maxIterations: budgetFields.maxIterations.optional(),
+    maxTokens: budgetFields.maxTokens.optional(),
+    maxMinutes: budgetFields.maxMinutes.optional(),
+  })
+  .refine((obj) => Object.keys(obj).length > 0, {
+    message: 'At least one field is required',
+  })
+export type UpdateCardInput = z.infer<typeof updateCardSchema>
+
+/** POST /api/cards/:id/move body. */
+export const moveCardSchema = z.object({
+  status: z.enum(HUMAN_STATUSES),
+  index: z.number().int().min(0).max(10_000),
+})
+export type MoveCardInput = z.infer<typeof moveCardSchema>
+
 /** POST /api/projects/:projectId/boards body. */
 export const createBoardSchema = z.object({
   name: nameField,

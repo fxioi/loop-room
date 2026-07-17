@@ -138,7 +138,10 @@ async function confirmArchive(): Promise<void> {
       :class="{ archived: viewingArchived }"
     >
       <div class="head">
-        <div class="name">{{ b.name }}</div>
+        <router-link v-if="!viewingArchived" class="name name-link" :to="`/boards/${b.id}`">
+          {{ b.name }}
+        </router-link>
+        <div v-else class="name">{{ b.name }}</div>
       </div>
       <p v-if="b.description" class="desc">{{ b.description }}</p>
       <div class="foot">
@@ -199,6 +202,7 @@ async function confirmArchive(): Promise<void> {
 .board.archived { opacity: 0.72; }
 
 .head .name { font-weight: 510; color: var(--bone); font-size: 14px; }
+.name-link:hover { color: var(--lime); }
 
 .desc {
   margin: 0;

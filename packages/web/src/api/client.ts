@@ -1,9 +1,13 @@
 import type {
   CreateBoardInput,
+  CreateCardInput,
   CreateProjectInput,
   Project,
   Board,
+  Card,
+  MoveCardInput,
   UpdateBoardInput,
+  UpdateCardInput,
   UpdateProjectInput,
 } from '@loop-room/shared'
 
@@ -57,4 +61,20 @@ export const api = {
     request<Board>(`/api/boards/${id}/archive`, { method: 'POST' }),
   unarchiveBoard: (id: string) =>
     request<Board>(`/api/boards/${id}/unarchive`, { method: 'POST' }),
+
+  getBoard: (id: string) => request<Board>(`/api/boards/${id}`),
+  listCards: (boardId: string, archived = false) =>
+    request<Card[]>(
+      `/api/boards/${boardId}/cards${archived ? '?archived=true' : ''}`,
+    ),
+  createCard: (boardId: string, input: CreateCardInput) =>
+    request<Card>(`/api/boards/${boardId}/cards`, { method: 'POST', ...json(input) }),
+  updateCard: (id: string, input: UpdateCardInput) =>
+    request<Card>(`/api/cards/${id}`, { method: 'PATCH', ...json(input) }),
+  moveCard: (id: string, input: MoveCardInput) =>
+    request<Card>(`/api/cards/${id}/move`, { method: 'POST', ...json(input) }),
+  archiveCard: (id: string) =>
+    request<Card>(`/api/cards/${id}/archive`, { method: 'POST' }),
+  unarchiveCard: (id: string) =>
+    request<Card>(`/api/cards/${id}/unarchive`, { method: 'POST' }),
 }

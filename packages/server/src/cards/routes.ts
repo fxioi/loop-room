@@ -1,0 +1,40 @@
+import { moveCardSchema, updateCardSchema } from '@loop-room/shared'
+import { Hono } from 'hono'
+import * as store from './store'
+
+export const cardsApi = new Hono()
+  .get('/:id', (c) => {
+    const card = store.getCard(c.req.param('id'))
+    if (!card) return c.json({ error: 'Card not found' }, 404)
+    return c.json(card)
+  })
+  .patch('/:id', async (c) => {
+    const body = await c.req.json().catch(() => null)
+    const parsed = updateCardSchema.safeParse(body)
+    if (!parsed.success) {
+      return c.json({ error: 'Validation failed', issues: parsed.error.issues }, 400)
+    }
+    const card = store.updateCard(c.req.param('id'), parsed.data)
+    if (!card) return c.json({ error: 'Card not found' }, 404)
+    return c.json(card)
+  })
+  .post('/:id/move', async (c) => {
+    const body = await c.req.json().catch(() => null)
+    const parsed = moveCardSchema.safeParse(body)
+    if (!parsed.success) {
+      return c.json({ error: 'Validation failed', issues: parsed.error.issues }, 400)
+    }
+    const card = store.moveCard(c.req.param('id'), parsed.data)
+    if (!card) return c.json({ error: 'Card not found' }, 404)
+    return c.json(card)
+  })
+  .post('/:id/archive', (c) => {
+    const card = store.archiveCard(c.req.param('id'))
+    if (!card) return c.json({ error: 'Card not found' }, 404)
+    return c.json(card)
+  })
+  .post('/:id/unarchive', (c) => {
+    const card = store.unarchiveCard(c.req.param('id'))
+    if (!card) return c.json({ error: 'Card not found' }, 404)
+    return c.json(card)
+  })

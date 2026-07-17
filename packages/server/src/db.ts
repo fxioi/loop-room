@@ -61,3 +61,34 @@ db.run(`
   )
 `)
 db.run('CREATE INDEX IF NOT EXISTS idx_cards_board ON cards(board_id)')
+
+db.run(`
+  CREATE TABLE IF NOT EXISTS runs (
+    id TEXT PRIMARY KEY,
+    card_id TEXT NOT NULL REFERENCES cards(id),
+    board_id TEXT NOT NULL,
+    pid INTEGER,
+    status TEXT NOT NULL DEFAULT 'active',
+    reason TEXT,
+    iterations INTEGER NOT NULL DEFAULT 0,
+    tokens INTEGER NOT NULL DEFAULT 0,
+    started_at TEXT NOT NULL,
+    ended_at TEXT
+  )
+`)
+db.run('CREATE INDEX IF NOT EXISTS idx_runs_card ON runs(card_id)')
+
+db.run(`
+  CREATE TABLE IF NOT EXISTS iterations (
+    id TEXT PRIMARY KEY,
+    run_id TEXT NOT NULL REFERENCES runs(id),
+    n INTEGER NOT NULL,
+    prompt TEXT NOT NULL,
+    exit_code INTEGER,
+    verifier_output TEXT,
+    tokens INTEGER,
+    created_at TEXT NOT NULL,
+    ended_at TEXT
+  )
+`)
+db.run('CREATE INDEX IF NOT EXISTS idx_iterations_run ON iterations(run_id)')

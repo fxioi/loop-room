@@ -80,6 +80,21 @@ export const useCardsStore = defineStore('cards', () => {
     cards.value = cards.value.filter((c) => c.id !== id)
   }
 
+  /** SSE tick: bumps when any iteration lands; run modal refetches on it. */
+  const runTick = ref(0)
+
+  /** Upserts a card pushed over SSE into the local list. */
+  function upsertCard(card: Card): void {
+    const index = cards.value.findIndex((c) => c.id === card.id)
+    if (index >= 0) cards.value = cards.value.map((c) => (c.id === card.id ? card : c))
+    else if (!viewingArchived.value) cards.value = [...cards.value, card]
+  }
+
+  async function complete(id: string): Promise<void> {
+    const card = await api.completeCard(id)
+    upsertCard(card)
+  }
+
   return {
     cards,
     loading,
@@ -87,6 +102,7 @@ export const useCardsStore = defineStore('cards', () => {
     viewingArchived,
     currentBoard,
     boardError,
+    runTick,
     loadBoard,
     fetchAll,
     setViewingArchived,
@@ -95,5 +111,7 @@ export const useCardsStore = defineStore('cards', () => {
     move,
     archive,
     unarchive,
+    upsertCard,
+    complete,
   }
 })

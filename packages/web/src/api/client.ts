@@ -6,6 +6,8 @@ import type {
   Board,
   Card,
   MoveCardInput,
+  Run,
+  RunDetail,
   UpdateBoardInput,
   UpdateCardInput,
   UpdateProjectInput,
@@ -77,4 +79,10 @@ export const api = {
     request<Card>(`/api/cards/${id}/archive`, { method: 'POST' }),
   unarchiveCard: (id: string) =>
     request<Card>(`/api/cards/${id}/unarchive`, { method: 'POST' }),
+
+  startRun: (id: string) => request<Run>(`/api/cards/${id}/run`, { method: 'POST' }),
+  abortRun: (id: string) => request<void>(`/api/cards/${id}/abort`, { method: 'POST' }),
+  getRunDetail: (id: string) => request<RunDetail>(`/api/cards/${id}/run`),
+  completeCard: (id: string) =>
+    request<Card>(`/api/cards/${id}/complete`, { method: 'POST' }),
 }

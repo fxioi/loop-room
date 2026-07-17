@@ -6,6 +6,7 @@ import { serveStatic } from 'hono/bun'
 import { boardsApi } from './boards/routes'
 import { cardsApi } from './cards/routes'
 import { projectsApi } from './projects/routes'
+import { boardEventsApi, completeApi, reconcileAtBoot, runsApi } from './runs/routes'
 
 const app = new Hono()
 
@@ -21,7 +22,12 @@ const api = new Hono().get('/health', (c) => {
 api.route('/projects', projectsApi)
 api.route('/boards', boardsApi)
 api.route('/cards', cardsApi)
+api.route('/cards', runsApi)
+api.route('/cards', completeApi)
+api.route('/boards', boardEventsApi)
 app.route('/api', api)
+
+reconcileAtBoot()
 
 // Production: serve the built web bundle (packages/web/dist) with SPA fallback.
 // Skipped when dist is missing (pure dev), so API 404 responses stay intact.

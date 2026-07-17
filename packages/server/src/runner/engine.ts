@@ -1,0 +1,333 @@
+import type {
+  BoardEvent,
+  Card,
+  CardStatus,
+  Iteration,
+  Project,
+  Run,
+  RunOutcome,
+} from '@loop-room/shared'
+import * as boards from '../boards/store'
+import * as cards from '../cards/store'
+import { db } from '../db'
+import * as projects from '../projects/store'
+import { buildPrompt } from './prompt'
+import { RpcSession } from './rpc'
+import { gitClean } from './shell'
+import { verify } from './verifier'
+
+/* ---------- run / iteration persistence ---------- */
+
+interface RunRow {
+  id: string
+  card_id: string
+  board_id: string
+  pid: number | null
+  status: string
+  reason: string | null
+  iterations: number
+  tokens: number
+  started_at: string
+  ended_at: string | null
+}
+
+interface IterationRow {
+  id: string
+  run_id: string
+  n: number
+  prompt: string
+  exit_code: number | null
+  verifier_output: string | null
+  tokens: number | null
+  created_at: string
+  ended_at: string | null
+}
+
+const toRun = (row: RunRow): Run => ({
+  id: row.id,
+  cardId: row.card_id,
+  boardId: row.board_id,
+  pid: row.pid,
+  status: row.status as RunOutcome,
+  reason: row.reason,
+  iterations: row.iterations,
+  tokens: row.tokens,
+  startedAt: row.started_at,
+  endedAt: row.ended_at,
+})
+
+const toIteration = (row: IterationRow): Iteration => ({
+  id: row.id,
+  runId: row.run_id,
+  n: row.n,
+  prompt: row.prompt,
+  exitCode: row.exit_code,
+  verifierOutput: row.verifier_output,
+  tokens: row.tokens,
+  createdAt: row.created_at,
+  endedAt: row.ended_at,
+})
+
+/* ---------- board event bus (SSE) ---------- */
+
+type Listener = (event: BoardEvent) => void
+const listeners = new Map<string, Set<Listener>>()
+
+export function subscribe(boardId: string, listener: Listener): () => void {
+  let set = listeners.get(boardId)
+  if (!set) {
+    set = new Set()
+    listeners.set(boardId, set)
+  }
+  set.add(listener)
+  return () => {
+    set.delete(listener)
+    if (set.size === 0) listeners.delete(boardId)
+  }
+}
+
+function broadcast(boardId: string, event: BoardEvent): void {
+  for (const listener of listeners.get(boardId) ?? []) listener(event)
+}
+
+function broadcastCard(cardId: string): void {
+  const card = cards.getCard(cardId)
+  if (card) broadcast(card.boardId, { type: 'card', card })
+}
+
+/* ---------- active run registry ---------- */
+
+interface ActiveRun {
+  session: RpcSession | null
+  abortRequested: boolean
+  agentEnded: () => void
+}
+
+const activeRuns = new Map<string, ActiveRun>()
+
+/** Precondition failure surfaced to the API as 409. */
+export class RunRejected extends Error {}
+
+class Trip extends Error {}
+
+/* ---------- public API ---------- */
+
+export async function startRun(cardId: string): Promise<Run> {
+  const card = cards.getCard(cardId)
+  if (!card || card.archivedAt) throw new RunRejected('Card not found')
+  if (activeRuns.has(cardId)) throw new RunRejected('Run already active for this card')
+  if (card.status !== 'ready') {
+    throw new RunRejected(`Card must be in ready (currently ${card.status})`)
+  }
+  if (card.doneCondition.length === 0) {
+    throw new RunRejected('Card has no verifier commands — set a done condition first')
+  }
+  const board = boards.getBoard(card.boardId)
+  const project = board ? projects.getProject(board.projectId) : null
+  if (!board || board.archivedAt || !project || project.archivedAt) {
+    throw new RunRejected('Parent board or project is archived')
+  }
+  const tree = await gitClean(project.path)
+  if (!tree.clean) {
+    throw new RunRejected(`Working tree is not clean: ${tree.detail}. Commit or stash first.`)
+  }
+
+  const runId = crypto.randomUUID()
+  const now = new Date().toISOString()
+  db.query(
+    `INSERT INTO runs (id, card_id, board_id, pid, status, iterations, tokens, started_at)
+     VALUES (?, ?, ?, NULL, 'active', 0, 0, ?)`,
+  ).run(runId, cardId, card.boardId, now)
+  cards.setCardStatus(cardId, 'running')
+  broadcastCard(cardId)
+
+  const controller: ActiveRun = {
+    session: null,
+    abortRequested: false,
+    agentEnded: () => undefined,
+  }
+  activeRuns.set(cardId, controller)
+  void execute(runId, card, project, controller)
+    .catch(() => undefined)
+    .finally(() => activeRuns.delete(cardId))
+
+  return getRunById(runId) as Run
+}
+
+/** Human abort: RPC abort, then the stdin dead-man switch finishes the job. */
+export async function abortRun(cardId: string): Promise<boolean> {
+  const controller = activeRuns.get(cardId)
+  if (!controller) return false
+  controller.abortRequested = true
+  try {
+    await controller.session?.abort()
+  }
+  catch {
+    // session may already be gone; kill() below still applies
+  }
+  void controller.session?.kill()
+  return true
+}
+
+export function getRunDetail(cardId: string): { run: Run | null; iterations: Iteration[] } {
+  const runRow = db
+    .query('SELECT * FROM runs WHERE card_id = ? ORDER BY started_at DESC LIMIT 1')
+    .get(cardId) as RunRow | null | undefined
+  if (!runRow) return { run: null, iterations: [] }
+  const iterationRows = db
+    .query('SELECT * FROM iterations WHERE run_id = ? ORDER BY n ASC')
+    .all(runRow.id) as IterationRow[]
+  return { run: toRun(runRow), iterations: iterationRows.map(toIteration) }
+}
+
+function getRunById(runId: string): Run | null {
+  const row = db.query('SELECT * FROM runs WHERE id = ?').get(runId) as
+    | RunRow
+    | null
+    | undefined
+  return row ? toRun(row) : null
+}
+
+/** Server restart recovery: orphaned active runs die with us; cards requeue. */
+export function reconcileRuns(): void {
+  const orphans = db
+    .query("SELECT * FROM runs WHERE status = 'active'")
+    .all() as RunRow[]
+  const now = new Date().toISOString()
+  for (const run of orphans) {
+    db.query(
+      "UPDATE runs SET status = 'error', reason = 'server restarted', ended_at = ? WHERE id = ?",
+    ).run(now, run.id)
+    const card = cards.getCard(run.card_id)
+    if (card && (card.status === 'running' || card.status === 'verifying')) {
+      cards.setCardStatus(card.id, 'ready')
+    }
+  }
+}
+
+/* ---------- the loop ---------- */
+
+function finishRun(runId: string, outcome: RunOutcome, reason: string | null, tokens: number): void {
+  db.query(
+    'UPDATE runs SET status = ?, reason = ?, tokens = ?, ended_at = ? WHERE id = ?',
+  ).run(outcome, reason, tokens, new Date().toISOString(), runId)
+}
+
+async function execute(
+  runId: string,
+  card: Card,
+  project: Project,
+  controller: ActiveRun,
+): Promise<void> {
+  let lastError: string | null = null
+  let lastSignature = ''
+  let sameFailures = 0
+  let tokensSeen = 0
+  const deadline = Date.now() + card.maxMinutes * 60_000
+  let session: RpcSession | null = null
+
+  const settle = (outcome: RunOutcome, reason: string | null, next: CardStatus): void => {
+    finishRun(runId, outcome, reason, tokensSeen)
+    cards.setCardStatus(card.id, next)
+    broadcastCard(card.id)
+    broadcast(card.boardId, { type: 'iteration', cardId: card.id })
+  }
+
+  try {
+    session = await RpcSession.start(project.path, {
+      onEvent: (event) => {
+        if (event.type === 'agent_end') controller.agentEnded()
+      },
+      onExit: () => controller.agentEnded(),
+    })
+    controller.session = session
+    db.query('UPDATE runs SET pid = ? WHERE id = ?').run(session.pid, runId)
+    await session.newSession()
+
+    for (let n = 1; n <= card.maxIterations; n++) {
+      if (controller.abortRequested) throw new Trip('__aborted__')
+      if (Date.now() > deadline) throw new Trip(`time budget exceeded (${card.maxMinutes}m)`)
+
+      const prompt = buildPrompt(card, n, lastError)
+      const iterationId = crypto.randomUUID()
+      db.query(
+        'INSERT INTO iterations (id, run_id, n, prompt, created_at) VALUES (?, ?, ?, ?, ?)',
+      ).run(iterationId, runId, n, prompt, new Date().toISOString())
+      db.query('UPDATE runs SET iterations = ? WHERE id = ?').run(n, runId)
+      broadcast(card.boardId, { type: 'iteration', cardId: card.id })
+
+      const agentDone = new Promise<void>((resolve) => {
+        controller.agentEnded = resolve
+      })
+      await session.prompt(prompt)
+      await agentDone
+      if (controller.abortRequested) throw new Trip('__aborted__')
+
+      let tokens: number | null = null
+      let contextPercent = 0
+      try {
+        const state = await session.getState()
+        tokens = state.contextUsage?.tokens ?? null
+        contextPercent = state.contextUsage?.percent ?? 0
+      }
+      catch {
+        // state probe is best-effort; budgets use what we have
+      }
+      if (tokens !== null) {
+        tokensSeen = Math.max(tokensSeen, tokens)
+        if (tokensSeen > card.maxTokens) {
+          throw new Trip(`token budget exceeded (${tokensSeen} > ${card.maxTokens})`)
+        }
+      }
+
+      cards.setCardStatus(card.id, 'verifying')
+      broadcastCard(card.id)
+
+      const result = await verify(card.doneCondition, project.path)
+      db.query(
+        'UPDATE iterations SET exit_code = ?, verifier_output = ?, tokens = ?, ended_at = ? WHERE id = ?',
+      ).run(
+        result.ok ? 0 : 1,
+        result.digest,
+        tokens,
+        new Date().toISOString(),
+        iterationId,
+      )
+      broadcast(card.boardId, { type: 'iteration', cardId: card.id })
+
+      if (result.ok) {
+        settle('passed', null, 'review')
+        return
+      }
+
+      lastError = result.digest
+      sameFailures = result.signature === lastSignature ? sameFailures + 1 : 1
+      lastSignature = result.signature
+      if (sameFailures >= 3) {
+        throw new Trip('same verifier failure 3 times in a row')
+      }
+
+      // Context hygiene: start a fresh session when the window fills up.
+      if (contextPercent >= 0.8) await session.newSession()
+      cards.setCardStatus(card.id, 'running')
+      broadcastCard(card.id)
+    }
+    throw new Trip(`iteration budget exhausted (${card.maxIterations})`)
+  }
+  catch (error) {
+    if (error instanceof Trip && error.message === '__aborted__') {
+      settle('aborted', null, 'ready')
+    }
+    else if (error instanceof Trip) {
+      settle('blocked', error.message, 'blocked')
+    }
+    else {
+      const message = error instanceof Error ? error.message : String(error)
+      if (controller.abortRequested) settle('aborted', null, 'ready')
+      else settle('error', message.slice(0, 500), 'ready')
+    }
+  }
+  finally {
+    await session?.kill()
+  }
+}

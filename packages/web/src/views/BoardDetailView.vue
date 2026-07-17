@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import type { Card, CardStatus, Project } from '@loop-room/shared'
+import type { BoardEvent, Card, CardStatus, Project } from '@loop-room/shared'
 import { CARD_STATUSES, HUMAN_STATUSES } from '@loop-room/shared'
 import { storeToRefs } from 'pinia'
-import { computed, onMounted, shallowRef, watch } from 'vue'
+import { computed, onMounted, onUnmounted, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { api } from '@/api/client'
 import CardFormModal from '@/components/CardFormModal.vue'
+import CardRunModal from '@/components/CardRunModal.vue'
 import { useCardsStore } from '@/stores/cards'
 import { useTopbarStore } from '@/stores/topbar'
 
@@ -38,7 +39,19 @@ onMounted(async () => {
   if (store.currentBoard) {
     project.value = await api.getProject(store.currentBoard.projectId).catch(() => null)
     void store.fetchAll(boardId)
+    events = new EventSource(`/api/boards/${boardId}/events`)
+    events.onmessage = (message) => {
+      const event = JSON.parse(message.data) as BoardEvent
+      if (event.type === 'card') store.upsertCard(event.card)
+      if (event.type === 'iteration') store.runTick++
+    }
   }
+})
+
+let events: EventSource | null = null
+onUnmounted(() => {
+  events?.close()
+  events = null
 })
 
 const byStatus = computed<Record<CardStatus, Card[]>>(() => {
@@ -122,6 +135,30 @@ function clearDrag(): void {
 /* ---------- modal ---------- */
 
 const formTarget = shallowRef<Card | 'create' | null>(null)
+const runTarget = shallowRef<Card | null>(null)
+const startingRun = shallowRef<string | null>(null)
+const runError = shallowRef<string | null>(null)
+
+function openCard(card: Card): void {
+  if (viewingArchived.value) return
+  if (card.status === 'backlog' || card.status === 'ready') formTarget.value = card
+  else runTarget.value = card
+}
+
+async function startRun(card: Card, event: MouseEvent): Promise<void> {
+  event.stopPropagation()
+  startingRun.value = card.id
+  runError.value = null
+  try {
+    await api.startRun(card.id)
+  }
+  catch (e) {
+    runError.value = e instanceof Error ? e.message : String(e)
+  }
+  finally {
+    startingRun.value = null
+  }
+}
 </script>
 
 <template>
@@ -199,7 +236,7 @@ const formTarget = shallowRef<Card | 'create' | null>(null)
           :draggable="canDrag()"
           @dragstart="onDragStart(card, $event)"
           @dragend="clearDrag"
-          @click="viewingArchived ? null : (formTarget = card)"
+          @click="openCard(card)"
         >
           <div class="title">{{ card.title }}</div>
           <div class="meta">
@@ -207,6 +244,15 @@ const formTarget = shallowRef<Card | 'create' | null>(null)
             <span v-if="card.doneCondition.length === 0" class="badge">no verifier</span>
             <span v-else class="chip mono">{{ card.doneCondition[0] }}<template v-if="card.doneCondition.length > 1"> +{{ card.doneCondition.length - 1 }}</template></span>
             <span class="badge">{{ card.maxIterations }}×{{ Math.round(card.maxTokens / 1000) }}k</span>
+            <button
+              v-if="!viewingArchived && card.status === 'ready'"
+              class="btn btn-sm btn-primary run-btn"
+              :disabled="startingRun === card.id || card.doneCondition.length === 0"
+              :title="card.doneCondition.length === 0 ? 'Set a done condition first' : 'Run the loop'"
+              @click="startRun(card, $event)"
+            >
+              {{ startingRun === card.id ? 'Starting…' : 'Run' }}
+            </button>
           </div>
           <button
             v-if="viewingArchived"
@@ -227,6 +273,12 @@ const formTarget = shallowRef<Card | 'create' | null>(null)
     :board-id="boardId"
     @close="formTarget = null"
   />
+
+  <CardRunModal v-if="runTarget" :card="runTarget" @close="runTarget = null" />
+
+  <div v-if="runError" class="run-error" @click="runError = null">
+    {{ runError }}
+  </div>
 </template>
 
 <style scoped>
@@ -289,6 +341,22 @@ const formTarget = shallowRef<Card | 'create' | null>(null)
 .title { font-size: 13px; font-weight: 510; color: var(--mist); line-height: 1.4; }
 .meta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .unarchive { align-self: flex-start; }
+.run-btn { margin-left: auto; }
+
+.run-error {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  max-width: 420px;
+  padding: 10px 14px;
+  border-radius: var(--r-input);
+  background: rgb(235 87 87 / 0.12);
+  border: 1px solid rgb(235 87 87 / 0.4);
+  color: var(--red);
+  font-size: 12px;
+  cursor: pointer;
+  z-index: 40;
+}
 
 .empty {
   padding: 32px;

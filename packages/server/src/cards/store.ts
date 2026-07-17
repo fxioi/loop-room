@@ -130,12 +130,20 @@ export function updateCard(id: string, patch: UpdateCardInput): Card | null {
 
 /**
  * Moves a card between the human columns (backlog/ready) or reorders it
- * inside one, then reindexes both columns. Runner-owned statuses are
- * unreachable here by contract (moveCardSchema restricts to HUMAN_STATUSES).
+ * inside one, then reindexes both columns. Human overrides blocked/review
+ * back to ready are allowed; runner-owned statuses stay unreachable.
  */
-export function moveCard(id: string, input: MoveCardInput): Card | null {
+export function moveCard(id: string, input: MoveCardInput): Card | null | 'invalid' {
   const card = getCard(id)
   if (!card || card.archivedAt) return null
+
+  const allowed: Record<string, HumanStatus[]> = {
+    backlog: ['ready'],
+    ready: ['backlog'],
+    blocked: ['ready'],
+    review: ['ready'],
+  }
+  if (!allowed[card.status]?.includes(input.status)) return 'invalid'
 
   const columns: Record<HumanStatus, Card[]> = { backlog: [], ready: [] }
   for (const status of HUMAN_STATUSES) {
@@ -164,6 +172,15 @@ export function moveCard(id: string, input: MoveCardInput): Card | null {
     })
   }
   return getCard(id)
+}
+
+/** Direct status write used by the loop engine; broadcasts stay in the engine. */
+export function setCardStatus(id: string, status: CardStatus): void {
+  db.query('UPDATE cards SET status = ?, updated_at = ? WHERE id = ?').run(
+    status,
+    new Date().toISOString(),
+    id,
+  )
 }
 
 export function archiveCard(id: string): Card | null {

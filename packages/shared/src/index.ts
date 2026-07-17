@@ -131,6 +131,50 @@ export const moveCardSchema = z.object({
 })
 export type MoveCardInput = z.infer<typeof moveCardSchema>
 
+/* ---------- loop runs ---------- */
+
+export const RUN_OUTCOMES = ['active', 'passed', 'blocked', 'aborted', 'error'] as const
+export type RunOutcome = (typeof RUN_OUTCOMES)[number]
+
+/** One autonomous loop execution of a card. */
+export interface Run {
+  id: string
+  cardId: string
+  boardId: string
+  pid: number | null
+  status: RunOutcome
+  /** Why a run blocked/errored (budget trip, repeated failure, crash). */
+  reason: string | null
+  iterations: number
+  tokens: number
+  startedAt: string
+  endedAt: string | null
+}
+
+/** One prompt-verify cycle inside a run. */
+export interface Iteration {
+  id: string
+  runId: string
+  n: number
+  prompt: string
+  exitCode: number | null
+  verifierOutput: string | null
+  tokens: number | null
+  createdAt: string
+  endedAt: string | null
+}
+
+/** GET /api/cards/:id/run response. */
+export interface RunDetail {
+  run: Run | null
+  iterations: Iteration[]
+}
+
+/** SSE payload on /api/boards/:boardId/events. */
+export type BoardEvent =
+  | { type: 'card'; card: Card }
+  | { type: 'iteration'; cardId: string }
+
 /** POST /api/projects/:projectId/boards body. */
 export const createBoardSchema = z.object({
   name: nameField,

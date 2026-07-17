@@ -1,3 +1,5 @@
+import { z } from 'zod'
+
 /**
  * API contract types shared between server and web.
  * Card / board / loop-config schemas live here too, so both sides import
@@ -10,3 +12,37 @@ export interface HealthStatus {
   service: string
   timestamp: string
 }
+
+/** A managed vibe coding project. */
+export interface Project {
+  id: string
+  name: string
+  path: string
+  description: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+const nameField = z.string().trim().min(1, 'Name is required').max(120)
+const pathField = z.string().trim().min(1, 'Path is required').max(500)
+const descriptionField = z.string().trim().max(2000)
+
+/** POST /api/projects body. */
+export const createProjectSchema = z.object({
+  name: nameField,
+  path: pathField,
+  description: descriptionField.optional(),
+})
+export type CreateProjectInput = z.infer<typeof createProjectSchema>
+
+/** PATCH /api/projects/:id body. Null description clears the field. */
+export const updateProjectSchema = z
+  .object({
+    name: nameField.optional(),
+    path: pathField.optional(),
+    description: descriptionField.nullish(),
+  })
+  .refine((obj) => Object.keys(obj).length > 0, {
+    message: 'At least one field is required',
+  })
+export type UpdateProjectInput = z.infer<typeof updateProjectSchema>

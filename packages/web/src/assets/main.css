@@ -1,14 +1,273 @@
+/* ============================================================
+   Loop Room design tokens — ported from prototypes/styles.css
+   Near-black substrate, hairline borders, one lime accent.
+   ============================================================ */
+
 :root {
-  color-scheme: light dark;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+  /* surfaces */
+  --void: #08090a;
+  --carbon: #0f1011;
+  --obsidian: #161718;
+  /* borders */
+  --graphite: #23252a;
+  --smoke: #383b3f;
+  /* text */
+  --ash: #62666d;
+  --fog: #8a8f98;
+  --mist: #d0d6e0;
+  --bone: #e5e5e6;
+  --paper: #ffffff;
+  /* accent + support */
+  --lime: #e4f222;
+  --green: #27a644;
+  --red: #eb5757;
+  --teal: #02b8cc;
+  --violet: #6366f1;
+  --lavender: #8b5cf6;
+  /* radii vocabulary: 4 / 6 / 12 / pill */
+  --r-badge: 4px;
+  --r-input: 6px;
+  --r-card: 12px;
+  /* loop state machine hues */
+  --st-backlog: var(--ash);
+  --st-ready: var(--fog);
+  --st-running: var(--lime);
+  --st-verifying: var(--teal);
+  --st-review: var(--violet);
+  --st-blocked: var(--red);
+  --st-done: var(--green);
+  --font-ui: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'Berkeley Mono', 'JetBrains Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
 }
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
+* { box-sizing: border-box; }
+
+html { color-scheme: dark; }
 
 body {
   margin: 0;
+  background: var(--void);
+  color: var(--mist);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.5;
+  letter-spacing: -0.011em;
+  font-feature-settings: 'cv01', 'ss03', 'zero';
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4 {
+  margin: 0;
+  color: var(--bone);
+  font-weight: 510;
+  letter-spacing: -0.022em;
+}
+h1 { font-size: 20px; }
+h2 { font-size: 16px; }
+h3 { font-size: 14px; }
+
+a { color: inherit; text-decoration: none; }
+
+::selection { background: rgb(228 242 34 / 0.25); }
+
+* { scrollbar-width: thin; scrollbar-color: var(--graphite) transparent; }
+
+.mono { font-family: var(--font-mono); letter-spacing: -0.013em; }
+.muted { color: var(--ash); }
+
+/* ---------- app shell ---------- */
+
+.shell { display: flex; min-height: 100vh; }
+
+.sidebar {
+  width: 224px;
+  flex-shrink: 0;
+  padding: 16px 10px;
+  border-right: 1px solid var(--graphite);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--ash);
+}
+
+.sidebar .brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px 18px;
+  color: var(--mist);
+  font-weight: 590;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+}
+
+.brand-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  background: var(--lime);
+  box-shadow: 0 0 12px rgb(228 242 34 / 0.5);
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: var(--r-input);
+  font-size: 13px;
+  color: var(--ash);
+}
+.nav-item:hover { background: var(--obsidian); color: var(--mist); }
+.nav-item.active { background: var(--obsidian); color: var(--bone); }
+
+.sidebar .spacer { flex: 1; }
+
+.main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 24px;
+  border-bottom: 1px solid var(--graphite);
+}
+
+.crumbs { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.crumbs .sep { color: var(--graphite); }
+.crumbs .here { color: var(--bone); font-weight: 510; }
+
+.topbar .actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.topbar .actions:empty { display: none; }
+
+.content { padding: 24px; flex: 1; }
+
+/* ---------- controls ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: var(--r-input);
+  border: 1px solid var(--graphite);
+  background: var(--carbon);
+  color: var(--mist);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 510;
+  cursor: pointer;
+}
+.btn:hover { border-color: var(--smoke); color: var(--bone); }
+.btn:disabled { opacity: 0.5; cursor: default; }
+
+.btn-sm { padding: 2px 9px; font-size: 12px; }
+
+.btn-primary {
+  background: var(--lime);
+  border-color: transparent;
+  color: #0c0d04;
+  font-weight: 590;
+}
+.btn-primary:hover { background: #f0fb50; border-color: transparent; color: #0c0d04; }
+
+.btn-danger:hover { border-color: var(--red); color: var(--red); }
+
+.search {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--graphite);
+  border-radius: var(--r-input);
+  background: var(--carbon);
+  color: var(--ash);
+}
+.search input {
+  border: none;
+  background: transparent;
+  color: var(--mist);
+  font: inherit;
+  font-size: 13px;
+  padding: 5px 0 5px 10px;
+  min-width: 200px;
+  outline: none;
+}
+.search kbd { margin-right: 8px; }
+
+kbd {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--fog);
+  border: 1px solid var(--graphite);
+  border-radius: var(--r-badge);
+  padding: 1px 5px;
+  background: var(--obsidian);
+}
+
+.input {
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: var(--r-input);
+  border: 1px solid var(--graphite);
+  background: var(--void);
+  color: var(--mist);
+  font: inherit;
+  font-size: 13px;
+}
+.input:focus { outline: none; border-color: var(--smoke); }
+
+textarea.input { resize: vertical; min-height: 72px; }
+
+.label {
+  display: block;
+  font-size: 11px;
+  color: var(--ash);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 6px;
+}
+
+.form-error {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--r-input);
+  font-size: 12px;
+  color: var(--red);
+  background: rgb(235 87 87 / 0.08);
+  border: 1px solid rgb(235 87 87 / 0.3);
+}
+
+/* ---------- badges & panels ---------- */
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 7px;
+  border-radius: var(--r-badge);
+  border: 1px solid var(--graphite);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--fog);
+  white-space: nowrap;
+}
+.badge .dot { width: 6px; height: 6px; border-radius: 9999px; background: currentColor; }
+
+.panel {
+  background: var(--carbon);
+  border: 1px solid var(--graphite);
+  border-radius: var(--r-card);
+}
+
+.dot-pulse {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: var(--lime);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(228 242 34 / 0.45); }
+  50% { box-shadow: 0 0 0 5px rgb(228 242 34 / 0); }
 }

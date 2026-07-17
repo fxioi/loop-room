@@ -26,6 +26,31 @@ Instructions for AI coding agents working in this repository.
 - Keep Hono handlers thin; feature logic lives in modules, not route files.
 - No stubs, placeholders, or dead scaffolding as delivered work.
 
+## Delivery Protocol
+
+For every feature request, work this cycle:
+
+1. Analyze — restate the requirement; write numbered acceptance
+   criteria (AC1, AC2...) before touching code.
+2. Plan — map each criterion to concrete changes.
+3. Implement — the full requirement. No stubs, placeholders, fake
+   data, or "TODO: implement". No minimal versions relabeled as done.
+4. Completeness check — re-read the original request; check off each
+   AC with evidence (file, behavior, output). Explicitly list anything
+   NOT delivered. Silently shrinking scope is failure.
+5. Verify — run `bun run typecheck` and `bun run build` (plus relevant
+   tests). Exit codes decide, never self-assessment.
+6. Commit — only when every AC passes and all gates are green.
+
+Anti-drift rules:
+
+- Deliver exactly what was asked — no less, no more. No unrequested
+  features, retries, telemetry, or abstractions.
+- Never substitute an easier problem for the requested one.
+- Missing information: state it, implement everything else; never
+  fake the missing part.
+- Same error three times: stop, report, ask — do not thrash.
+
 ## Verification
 
 Run before considering any change done:

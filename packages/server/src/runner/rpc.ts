@@ -142,6 +142,17 @@ export class RpcSession {
     return this.command({ type: 'get_state' })
   }
 
+  /** The agent's last assistant message; null when unavailable. */
+  async getLastAssistantText(): Promise<string | null> {
+    const data: unknown = await this.command({ type: 'get_last_assistant_text' })
+    if (typeof data === 'string') return data
+    if (data && typeof data === 'object' && 'text' in data) {
+      const text = data.text
+      return typeof text === 'string' ? text : null
+    }
+    return null
+  }
+
   /**
    * Stop chain: close stdin (omp exits on its dead-man switch), then
    * taskkill /T /F as the last resort for the whole tree.

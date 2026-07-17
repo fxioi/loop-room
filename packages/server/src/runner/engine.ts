@@ -39,6 +39,7 @@ interface IterationRow {
   run_id: string
   n: number
   prompt: string
+  agent_output: string | null
   exit_code: number | null
   verifier_output: string | null
   tokens: number | null
@@ -66,6 +67,7 @@ const toIteration = (row: IterationRow): Iteration => ({
   runId: row.run_id,
   n: row.n,
   prompt: row.prompt,
+  agentOutput: row.agent_output,
   exitCode: row.exit_code,
   verifierOutput: row.verifier_output,
   tokens: row.tokens,
@@ -105,11 +107,15 @@ function broadcastCard(cardId: string): void {
 interface ActiveRun {
   session: RpcSession | null
   abortRequested: boolean
+  tripReason: string | null
   agentEnded: () => void
 }
 
 const activeRuns = new Map<string, ActiveRun>()
 const activeBoards = new Set<string>()
+
+/** Silence limit before the watchdog trips (default 5 minutes). */
+const INACTIVITY_MS = Number(process.env.LOOP_INACTIVITY_MS ?? 300_000)
 
 /** Precondition failure surfaced to the API as 409. */
 export class RunRejected extends Error {}
@@ -158,6 +164,7 @@ export async function startRun(cardId: string): Promise<Run> {
   const controller: ActiveRun = {
     session: null,
     abortRequested: false,
+    tripReason: null,
     agentEnded: () => undefined,
   }
   activeRuns.set(cardId, controller)
@@ -301,8 +308,10 @@ async function execute(
   }
 
   try {
+    let lastEventAt = Date.now()
     session = await RpcSession.start(cwd, {
       onEvent: (event) => {
+        lastEventAt = Date.now()
         if (event.type === 'agent_end') controller.agentEnded()
       },
       onExit: () => controller.agentEnded(),
@@ -311,6 +320,21 @@ async function execute(
     db.query('UPDATE runs SET pid = ? WHERE id = ?').run(session.pid, runId)
     await session.newSession()
 
+    // Watchdog: silence while the agent holds the floor means a hang.
+    // Verifier runs and state probes are legitimately agent-silent phases,
+    // so the watchdog is only armed while awaiting agent completion.
+    let awaitingAgent = false
+    const watchdog = setInterval(() => {
+      if (awaitingAgent && Date.now() - lastEventAt > INACTIVITY_MS) {
+        const span =
+          INACTIVITY_MS >= 60_000
+            ? `${Math.round(INACTIVITY_MS / 60_000)}m`
+            : `${Math.max(1, Math.round(INACTIVITY_MS / 1000))}s`
+        controller.tripReason = `agent inactive for ${span} (watchdog)`
+        void session?.kill()
+      }
+    }, 5_000)
+    try {
     for (let n = 1; n <= card.maxIterations; n++) {
       if (controller.abortRequested) throw new Trip('__aborted__')
       if (Date.now() > deadline) throw new Trip(`time budget exceeded (${card.maxMinutes}m)`)
@@ -326,9 +350,14 @@ async function execute(
       const agentDone = new Promise<void>((resolve) => {
         controller.agentEnded = resolve
       })
+      awaitingAgent = true
       await session.prompt(prompt)
       await agentDone
+      awaitingAgent = false
       if (controller.abortRequested) throw new Trip('__aborted__')
+      if (controller.tripReason) throw new Trip(controller.tripReason)
+
+      const agentText = await session.getLastAssistantText().catch(() => null)
 
       let tokens: number | null = null
       let contextPercent = 0
@@ -352,8 +381,9 @@ async function execute(
 
       const result = await verify(card.doneCondition, cwd)
       db.query(
-        'UPDATE iterations SET exit_code = ?, verifier_output = ?, tokens = ?, ended_at = ? WHERE id = ?',
+        'UPDATE iterations SET agent_output = ?, exit_code = ?, verifier_output = ?, tokens = ?, ended_at = ? WHERE id = ?',
       ).run(
+        agentText ? agentText.slice(0, 4000) : null,
         result.ok ? 0 : 1,
         result.digest,
         tokens,
@@ -380,6 +410,10 @@ async function execute(
       broadcastCard(card.id)
     }
     throw new Trip(`iteration budget exhausted (${card.maxIterations})`)
+    }
+    finally {
+      clearInterval(watchdog)
+    }
   }
   catch (error) {
     if (error instanceof Trip && error.message === '__aborted__') {

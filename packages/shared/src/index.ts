@@ -163,6 +163,8 @@ export interface Iteration {
   runId: string
   n: number
   prompt: string
+  /** The agent's final message for this iteration (truncated to 4000 chars). */
+  agentOutput: string | null
   exitCode: number | null
   verifierOutput: string | null
   tokens: number | null

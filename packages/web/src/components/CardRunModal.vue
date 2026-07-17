@@ -86,6 +86,10 @@ const STATUS_LABEL: Record<string, string> = {
             <span v-if="it.tokens !== null" class="mono muted">{{ it.tokens.toLocaleString() }} tok</span>
           </div>
           <pre v-if="it.verifierOutput" class="log">{{ it.verifierOutput }}</pre>
+          <details v-if="it.agentOutput" class="agent">
+            <summary>agent output</summary>
+            <pre class="log">{{ it.agentOutput }}</pre>
+          </details>
         </div>
       </div>
 
@@ -158,6 +162,13 @@ const STATUS_LABEL: Record<string, string> = {
   word-break: break-all;
   max-height: 140px;
   overflow-y: auto;
+}
+.agent summary {
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--ash);
+  cursor: pointer;
+  user-select: none;
 }
 .footer { display: flex; justify-content: flex-end; gap: 8px; }
 .b-ready { color: var(--mist); }

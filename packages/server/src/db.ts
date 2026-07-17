@@ -109,3 +109,11 @@ if (runColumns.length > 0) {
     db.run('ALTER TABLE runs ADD COLUMN branch TEXT')
   }
 }
+
+// Migration: iterations gained agent_output for run observability.
+const iterationColumns = db.query('PRAGMA table_info(iterations)').all() as {
+  name: string
+}[]
+if (iterationColumns.length > 0 && !iterationColumns.some((col) => col.name === 'agent_output')) {
+  db.run('ALTER TABLE iterations ADD COLUMN agent_output TEXT')
+}

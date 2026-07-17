@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Projects — Loop Room</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 12px;
+    }
+    .project {
+      padding: 16px;
+      background: var(--carbon);
+      border: 1px solid var(--graphite);
+      border-radius: var(--r-card);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .project:hover { border-color: var(--smoke); }
+    .project .head { display: flex; align-items: center; gap: 8px; }
+    .project .name { font-weight: 510; color: var(--bone); font-size: 14px; }
+    .project .path { font-size: 11px; color: var(--ash); }
+    .stat-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .project .foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--ash);
+      border-top: 1px solid var(--graphite);
+      padding-top: 10px;
+    }
+    .new-project {
+      border: 1px dashed var(--smoke);
+      background: transparent;
+      align-items: center;
+      justify-content: center;
+      color: var(--ash);
+      min-height: 148px;
+      cursor: pointer;
+      font: inherit;
+      border-radius: var(--r-card);
+    }
+    .new-project:hover { color: var(--mist); border-color: var(--fog); }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-dot"></span>LOOP ROOM</div>
+      <a class="nav-item active" href="projects.html">Projects</a>
+      <a class="nav-item" href="board.html">Board</a>
+      <a class="nav-item" href="runs.html">Runs</a>
+      <a class="nav-item" href="stage.html">Stages</a>
+      <div class="spacer"></div>
+      <a class="nav-item" href="index.html">Prototypes</a>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <div class="crumbs"><span class="here">Projects</span></div>
+        <div class="actions">
+          <span class="search">Search projects… <kbd>⌘K</kbd></span>
+          <button class="btn btn-primary">New project</button>
+        </div>
+      </header>
+
+      <div class="content">
+        <div class="grid">
+          <a class="project" href="board.html">
+            <div class="head">
+              <span class="dot-pulse"></span>
+              <div>
+                <div class="name">loop-room</div>
+                <div class="path mono">E:/…/GitHub/loop-room</div>
+              </div>
+            </div>
+            <div class="stat-row">
+              <span class="badge b-running">2 running</span>
+              <span class="badge b-verifying">1 verifying</span>
+              <span class="badge b-review">3 review</span>
+              <span class="badge">9 backlog</span>
+            </div>
+            <div class="foot">
+              <span>omp · kimi-k3</span>
+              <span class="mono">active 2m ago</span>
+            </div>
+          </a>
+
+          <a class="project" href="board.html">
+            <div class="head">
+              <span class="dot" style="width:7px;height:7px;border-radius:9999px;background:var(--teal);"></span>
+              <div>
+                <div class="name">chat-cli</div>
+                <div class="path mono">E:/…/GitHub/chat-cli</div>
+              </div>
+            </div>
+            <div class="stat-row">
+              <span class="badge b-verifying">1 verifying</span>
+              <span class="badge b-done">12 done</span>
+              <span class="badge">4 backlog</span>
+            </div>
+            <div class="foot">
+              <span>claude code · opus</span>
+              <span class="mono">active 1h ago</span>
+            </div>
+          </a>
+
+          <a class="project" href="board.html">
+            <div class="head">
+              <span class="dot" style="width:7px;height:7px;border-radius:9999px;background:var(--red);"></span>
+              <div>
+                <div class="name">farm-iot</div>
+                <div class="path mono">E:/…/GitHub/farm-iot</div>
+              </div>
+            </div>
+            <div class="stat-row">
+              <span class="badge b-blocked">2 blocked</span>
+              <span class="badge b-review">1 review</span>
+              <span class="badge">6 backlog</span>
+            </div>
+            <div class="foot">
+              <span>omp · qwen3-coder</span>
+              <span class="mono">needs attention</span>
+            </div>
+          </a>
+
+          <a class="project" href="board.html">
+            <div class="head">
+              <span class="dot" style="width:7px;height:7px;border-radius:9999px;background:var(--ash);"></span>
+              <div>
+                <div class="name">pixelforge</div>
+                <div class="path mono">E:/…/GitHub/pixelforge</div>
+              </div>
+            </div>
+            <div class="stat-row">
+              <span class="badge b-done">21 done</span>
+            </div>
+            <div class="foot">
+              <span>codex · gpt-5</span>
+              <span class="mono">idle 6d</span>
+            </div>
+          </a>
+
+          <button class="new-project">+ New project</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

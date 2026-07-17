@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stage · Development — Loop Room</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .stage-layout {
+      display: grid;
+      grid-template-columns: 220px 1fr 260px;
+      gap: 12px;
+      align-items: start;
+    }
+    .stage-list { display: flex; flex-direction: column; gap: 4px; }
+    .stage-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: var(--r-input);
+      font-size: 13px;
+      color: var(--fog);
+      cursor: pointer;
+    }
+    .stage-item:hover { background: var(--obsidian); }
+    .stage-item.active { background: var(--obsidian); color: var(--bone); }
+    .stage-item .n { margin-left: auto; font-family: var(--font-mono); font-size: 11px; color: var(--ash); }
+
+    .editor {
+      width: 100%;
+      min-height: 420px;
+      resize: vertical;
+      background: var(--void);
+      border: 1px solid var(--graphite);
+      border-radius: var(--r-input);
+      color: var(--mist);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.7;
+      letter-spacing: -0.013em;
+      padding: 12px 14px;
+    }
+    .editor:focus { outline: none; border-color: var(--smoke); }
+
+    .var-chip {
+      display: inline-flex;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      border: 1px solid rgb(2 184 204 / 0.35);
+      background: rgb(2 184 204 / 0.07);
+      color: var(--teal);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .var-chip:hover { background: rgb(2 184 204 / 0.15); }
+
+    .version {
+      padding: 10px 12px;
+      border: 1px solid var(--graphite);
+      border-radius: var(--r-input);
+      cursor: pointer;
+    }
+    .version:hover { border-color: var(--smoke); }
+    .version.current { border-color: rgb(228 242 34 / 0.35); }
+    .version .v-head { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+    .version .v-note { font-size: 11px; color: var(--ash); margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-dot"></span>LOOP ROOM</div>
+      <a class="nav-item" href="projects.html">Projects</a>
+      <a class="nav-item" href="board.html">Board</a>
+      <a class="nav-item" href="runs.html">Runs</a>
+      <a class="nav-item active" href="stage.html">Stages</a>
+      <div class="spacer"></div>
+      <a class="nav-item" href="index.html">Prototypes</a>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <div class="crumbs">
+          <span class="muted">loop-room</span>
+          <span class="sep">/</span>
+          <span class="muted">Stages</span>
+          <span class="sep">/</span>
+          <span class="here">Development</span>
+        </div>
+        <div class="actions">
+          <button class="btn">Preview with LR-217</button>
+          <button class="btn btn-primary">Publish v4</button>
+        </div>
+      </header>
+
+      <div class="content">
+        <div class="stage-layout">
+          <!-- stage list -->
+          <div class="panel panel-pad stage-list">
+            <div class="stage-item"><span class="dot" style="width:7px;height:7px;border-radius:9999px;background:var(--st-ready);"></span>Planning <span class="n">2</span></div>
+            <div class="stage-item active"><span class="dot" style="width:7px;height:7px;border-radius:9999px;background:var(--st-running);"></span>Development <span class="n">5</span></div>
+            <div class="stage-item"><span class="dot" style="width:7px;height:7px;border-radius:9999px;background:var(--st-verifying);"></span>Hardening <span class="n">1</span></div>
+            <div class="stage-item"><span class="dot" style="width:7px;height:7px;border-radius:9999px;background:var(--st-review);"></span>Docs <span class="n">0</span></div>
+          </div>
+
+          <!-- template editor -->
+          <div class="panel">
+            <div class="panel-title">
+              Loop prompt template
+              <span class="badge" style="margin-left:4px;">v3 → draft v4</span>
+              <span class="muted" style="margin-left:auto;font-weight:400;font-size:11px;">injected at every iteration, vars interpolated per card</span>
+            </div>
+            <div class="panel-pad" style="display:flex;flex-direction:column;gap:12px;">
+              <textarea class="editor" spellcheck="false">You are iteration {{iteration}} of {{max_iterations}} on card {{card_id}}.
+
+GOAL
+{{goal}}
+
+DONE CONDITION — verified externally by Loop Room.
+Never declare completion yourself; the verifier decides.
+{{done_condition}}
+
+CONTEXT
+{{context_package}}
+
+WORKTREE
+{{worktree}} — keep every change inside it.
+
+{{#if last_error}}
+PREVIOUS ATTEMPT FAILED — verifier output:
+{{last_error}}
+Do not repeat the same approach. Diagnose first, then patch.
+{{/if}}
+
+RULES
+- Minimal, reviewable patch per iteration
+- Run the verifier commands before finishing
+- Stop and report if the goal itself looks wrong</textarea>
+              <div>
+                <div class="mono muted" style="font-size:11px;margin-bottom:6px;">CLICK TO INSERT</div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <span class="var-chip">{{goal}}</span>
+                  <span class="var-chip">{{done_condition}}</span>
+                  <span class="var-chip">{{context_package}}</span>
+                  <span class="var-chip">{{worktree}}</span>
+                  <span class="var-chip">{{iteration}}</span>
+                  <span class="var-chip">{{max_iterations}}</span>
+                  <span class="var-chip">{{last_error}}</span>
+                  <span class="var-chip">{{card_id}}</span>
+                </div>
+              </div>
+              <div style="display:flex;gap:12px;align-items:center;">
+                <span class="muted" style="font-size:12px;">Defaults for this stage:</span>
+                <span class="chip">max 8 iters</span>
+                <span class="chip">500k tok</span>
+                <span class="chip">45 min</span>
+                <span class="chip">same-error trip ×3</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- version history -->
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <div class="panel panel-pad">
+              <h3 style="margin-bottom:10px;">Versions</h3>
+              <div style="display:flex;flex-direction:column;gap:8px;">
+                <div class="version current">
+                  <div class="v-head"><span class="mono">v3</span><span class="badge b-running" style="margin-left:auto;">live</span></div>
+                  <div class="v-note">Anti-repeat rule after LR-208 looped on the same error</div>
+                  <div class="v-note mono">41 cards · 212 iters · 78% first-pass</div>
+                </div>
+                <div class="version">
+                  <div class="v-head"><span class="mono">v2</span></div>
+                  <div class="v-note">External-verifier clause — model stopped self-declaring done</div>
+                  <div class="v-note mono">28 cards · 144 iters · 61% first-pass</div>
+                </div>
+                <div class="version">
+                  <div class="v-head"><span class="mono">v1</span></div>
+                  <div class="v-note">Initial template</div>
+                  <div class="v-note mono">9 cards · 61 iters · 44% first-pass</div>
+                </div>
+              </div>
+            </div>
+            <div class="panel panel-pad">
+              <h3 style="margin-bottom:8px;">Why versioned</h3>
+              <p class="muted" style="font-size:12px;margin:0;line-height:1.6;">
+                Every iteration records the template version it ran with, so prompt
+                quality is measurable over runs — not folklore.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

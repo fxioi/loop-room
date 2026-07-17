@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Loop Room — Design Prototypes</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="content" style="max-width: 1080px; margin: 0 auto; padding: 48px 24px;">
+    <p class="mono muted" style="font-size: 12px; margin: 0 0 8px;">LOOP ROOM / DESIGN PROTOTYPES v0.1</p>
+    <h1 style="font-size: 28px; margin-bottom: 8px;">Midnight control room for agent loops</h1>
+    <p class="fog" style="margin: 0 0 32px; max-width: 560px;">
+      Static HTML prototypes for every module. Dark substrate, hairline borders,
+      one functional accent. Status color carries the loop state machine;
+      everything else stays quiet.
+    </p>
+
+    <h2 style="margin-bottom: 12px;">Modules</h2>
+    <div class="gallery" style="margin-bottom: 40px;">
+      <a href="projects.html">
+        <h3>Projects</h3>
+        <p>All vibe coding projects at a glance. Board stats per status, last loop activity, new-project entry.</p>
+      </a>
+      <a href="board.html">
+        <h3>Board</h3>
+        <p>Stage columns as the loop state machine. Cards carry verifier state, iteration count, token and context budgets.</p>
+      </a>
+      <a href="card.html">
+        <h3>Card · Loop Console</h3>
+        <p>One card, one loop spec. Goal, done condition, iteration timeline with external verifier output, live event stream.</p>
+      </a>
+      <a href="stage.html">
+        <h3>Stage · Prompt Template</h3>
+        <p>The loop prompt injected per iteration. Variable chips, versioned history, default budget and verifier config.</p>
+      </a>
+      <a href="runs.html">
+        <h3>Runs · Observability</h3>
+        <p>Every iteration persisted. Cost, tokens, duration, result — the trace view for replaying and debugging loops.</p>
+      </a>
+    </div>
+
+    <h2 style="margin-bottom: 12px;">Status system</h2>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 40px;">
+      <span class="badge"><span class="dot" style="color: var(--st-backlog);"></span>backlog</span>
+      <span class="badge b-ready"><span class="dot"></span>ready</span>
+      <span class="badge b-running"><span class="dot"></span>running</span>
+      <span class="badge b-verifying"><span class="dot"></span>verifying</span>
+      <span class="badge b-review"><span class="dot"></span>review</span>
+      <span class="badge b-blocked"><span class="dot"></span>blocked</span>
+      <span class="badge b-done"><span class="dot"></span>done</span>
+    </div>
+
+    <h2 style="margin-bottom: 12px;">Palette</h2>
+    <div class="swatches" style="margin-bottom: 40px;">
+      <div class="swatch"><i style="background:#08090a"></i><span>void 08090a</span></div>
+      <div class="swatch"><i style="background:#0f1011"></i><span>carbon 0f1011</span></div>
+      <div class="swatch"><i style="background:#161718"></i><span>obsidian 161718</span></div>
+      <div class="swatch"><i style="background:#23252a"></i><span>graphite 23252a</span></div>
+      <div class="swatch"><i style="background:#383b3f"></i><span>smoke 383b3f</span></div>
+      <div class="swatch"><i style="background:#62666d"></i><span>ash 62666d</span></div>
+      <div class="swatch"><i style="background:#8a8f98"></i><span>fog 8a8f98</span></div>
+      <div class="swatch"><i style="background:#d0d6e0"></i><span>mist d0d6e0</span></div>
+      <div class="swatch"><i style="background:#e4f222"></i><span>lime e4f222</span></div>
+      <div class="swatch"><i style="background:#27a644"></i><span>green 27a644</span></div>
+      <div class="swatch"><i style="background:#eb5757"></i><span>red eb5757</span></div>
+      <div class="swatch"><i style="background:#02b8cc"></i><span>teal 02b8cc</span></div>
+      <div class="swatch"><i style="background:#6366f1"></i><span>violet 6366f1</span></div>
+    </div>
+
+    <h2 style="margin-bottom: 12px;">Controls</h2>
+    <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+      <button class="btn btn-primary">Run card</button>
+      <button class="btn">Pause</button>
+      <button class="btn btn-danger">Abort</button>
+      <span class="search">Search cards… <kbd>⌘K</kbd></span>
+      <span class="chip">bun test</span>
+      <span class="chip">exit 0</span>
+      <span style="width: 120px;"><span class="meter"><i style="width: 62%"></i></span></span>
+      <span class="mono muted" style="font-size: 11px;">context 62%</span>
+    </div>
+  </div>
+</body>
+</html>

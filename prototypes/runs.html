@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Runs — Loop Room</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .stat-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+    .stat { padding: 14px 16px; }
+    .stat .k { font-size: 11px; color: var(--ash); text-transform: uppercase; letter-spacing: 0.06em; }
+    .stat .v { font-size: 22px; font-weight: 590; color: var(--bone); letter-spacing: -0.022em; margin-top: 2px; }
+    .stat .s { font-size: 11px; color: var(--ash); margin-top: 2px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th {
+      text-align: left;
+      font-weight: 510;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ash);
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--graphite);
+    }
+    td { padding: 10px 16px; border-bottom: 1px solid var(--graphite); color: var(--mist); }
+    tr:last-child td { border-bottom: none; }
+    tbody tr { cursor: pointer; }
+    tbody tr:hover { background: var(--obsidian); }
+    td .mono, .mono { font-size: 12px; }
+    .num { font-family: var(--font-mono); font-size: 12px; text-align: right; }
+    th.num { text-align: right; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-dot"></span>LOOP ROOM</div>
+      <a class="nav-item" href="projects.html">Projects</a>
+      <a class="nav-item" href="board.html">Board</a>
+      <a class="nav-item active" href="runs.html">Runs</a>
+      <a class="nav-item" href="stage.html">Stages</a>
+      <div class="spacer"></div>
+      <a class="nav-item" href="index.html">Prototypes</a>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <div class="crumbs"><span class="muted">loop-room</span><span class="sep">/</span><span class="here">Runs</span></div>
+        <div class="actions">
+          <button class="btn">Last 7 days</button>
+          <button class="btn">All harnesses</button>
+          <button class="btn">Export trace</button>
+        </div>
+      </header>
+
+      <div class="content">
+        <div class="stat-cards">
+          <div class="panel stat">
+            <div class="k">Iterations</div>
+            <div class="v">212</div>
+            <div class="s">across 41 cards</div>
+          </div>
+          <div class="panel stat">
+            <div class="k">First-pass rate</div>
+            <div class="v">78%</div>
+            <div class="s">template v3 · was 61% on v2</div>
+          </div>
+          <div class="panel stat">
+            <div class="k">Tokens spent</div>
+            <div class="v">4.1M</div>
+            <div class="s">$9.32 this week</div>
+          </div>
+          <div class="panel stat">
+            <div class="k">Blocked trips</div>
+            <div class="v" style="color: var(--red);">3</div>
+            <div class="s">all same-error breakers</div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title">
+            Recent runs
+            <span class="muted" style="margin-left:auto;font-weight:400;font-size:11px;">every iteration persisted — replayable</span>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Card</th>
+                <th>Title</th>
+                <th>Harness</th>
+                <th>Template</th>
+                <th class="num">Iters</th>
+                <th class="num">Tokens</th>
+                <th class="num">Cost</th>
+                <th class="num">Duration</th>
+                <th>Result</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="mono muted">LR-217</td>
+                <td>omp RPC adapter</td>
+                <td><span class="badge">omp · kimi-k3</span></td>
+                <td class="mono muted">dev v3</td>
+                <td class="num">3</td>
+                <td class="num">41.2k</td>
+                <td class="num">$0.09</td>
+                <td class="num">9m</td>
+                <td><span class="badge b-running"><span class="dot"></span>running</span></td>
+              </tr>
+              <tr>
+                <td class="mono muted">LR-214</td>
+                <td>Verifier runner</td>
+                <td><span class="badge">omp · kimi-k3</span></td>
+                <td class="mono muted">dev v3</td>
+                <td class="num">4</td>
+                <td class="num">88.6k</td>
+                <td class="num">$0.19</td>
+                <td class="num">21m</td>
+                <td><span class="badge b-done"><span class="dot"></span>passed</span></td>
+              </tr>
+              <tr>
+                <td class="mono muted">LR-211</td>
+                <td>Board UI components</td>
+                <td><span class="badge">claude · opus</span></td>
+                <td class="mono muted">dev v3</td>
+                <td class="num">2</td>
+                <td class="num">64.1k</td>
+                <td class="num">$0.48</td>
+                <td class="num">14m</td>
+                <td><span class="badge b-review"><span class="dot"></span>in review</span></td>
+              </tr>
+              <tr>
+                <td class="mono muted">LR-208</td>
+                <td>Auth broker</td>
+                <td><span class="badge">omp · qwen3</span></td>
+                <td class="mono muted">dev v2</td>
+                <td class="num">8</td>
+                <td class="num">500k</td>
+                <td class="num">$1.12</td>
+                <td class="num">45m</td>
+                <td><span class="badge b-blocked"><span class="dot"></span>blocked</span></td>
+              </tr>
+              <tr>
+                <td class="mono muted">LR-204</td>
+                <td>Workspace scaffold</td>
+                <td><span class="badge">omp · kimi-k3</span></td>
+                <td class="mono muted">dev v2</td>
+                <td class="num">3</td>
+                <td class="num">96.3k</td>
+                <td class="num">$0.21</td>
+                <td class="num">18m</td>
+                <td><span class="badge b-done"><span class="dot"></span>passed</span></td>
+              </tr>
+              <tr>
+                <td class="mono muted">LR-201</td>
+                <td>Done-condition DSL spike</td>
+                <td><span class="badge">codex · gpt-5</span></td>
+                <td class="mono muted">plan v1</td>
+                <td class="num">5</td>
+                <td class="num">142k</td>
+                <td class="num">$0.66</td>
+                <td class="num">31m</td>
+                <td><span class="badge b-done"><span class="dot"></span>passed</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

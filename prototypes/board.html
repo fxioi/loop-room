@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Board — Loop Room</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .board {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      overflow-x: auto;
+      padding-bottom: 12px;
+    }
+    .col { width: 296px; flex-shrink: 0; }
+    .col-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 4px 10px;
+      font-size: 12px;
+      font-weight: 510;
+      color: var(--fog);
+    }
+    .col-head .n { color: var(--ash); font-family: var(--font-mono); font-size: 11px; }
+    .col-head .add { margin-left: auto; color: var(--ash); cursor: pointer; }
+    .col-head .add:hover { color: var(--mist); }
+    .col-body { display: flex; flex-direction: column; gap: 8px; }
+
+    .kcard {
+      background: var(--carbon);
+      border: 1px solid var(--graphite);
+      border-radius: var(--r-card);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      cursor: pointer;
+    }
+    .kcard:hover { border-color: var(--smoke); }
+    .kcard.hot { border-color: rgb(228 242 34 / 0.3); }
+    .kcard.dead { opacity: 0.72; }
+
+    .kcard .top { display: flex; align-items: center; gap: 8px; }
+    .kcard .id { font-family: var(--font-mono); font-size: 11px; color: var(--ash); }
+    .kcard .top .badge { margin-left: auto; }
+    .kcard .title { font-size: 13px; font-weight: 510; color: var(--mist); line-height: 1.4; }
+    .kcard .meta { display: flex; gap: 6px; flex-wrap: wrap; }
+    .kcard .budget { display: flex; align-items: center; gap: 8px; }
+    .kcard .budget .meter { flex: 1; }
+    .kcard .budget span { font-family: var(--font-mono); font-size: 10px; color: var(--ash); white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-dot"></span>LOOP ROOM</div>
+      <a class="nav-item" href="projects.html">Projects</a>
+      <a class="nav-item active" href="board.html">Board</a>
+      <a class="nav-item" href="runs.html">Runs</a>
+      <a class="nav-item" href="stage.html">Stages</a>
+      <div class="spacer"></div>
+      <a class="nav-item" href="index.html">Prototypes</a>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <div class="crumbs">
+          <span class="muted">loop-room</span>
+          <span class="sep">/</span>
+          <span class="here">Board</span>
+        </div>
+        <div class="actions">
+          <span class="search">Filter cards… <kbd>⌘K</kbd></span>
+          <button class="btn">Auto-dispatch <span class="badge b-running" style="margin-left:2px">on</span></button>
+          <button class="btn btn-primary">New card</button>
+        </div>
+      </header>
+
+      <div class="content">
+        <div class="board">
+
+          <div class="col">
+            <div class="col-head"><span class="dot" style="width:7px;height:7px;border-radius:9999px;background:var(--st-backlog);"></span>Backlog <span class="n">9</span> <span class="add">+</span></div>
+            <div class="col-body">
+              <div class="kcard dead">
+                <div class="top"><span class="id">LR-231</span></div>
+                <div class="title">SSE channel for live board updates</div>
+                <div class="meta"><span class="badge">no verifier</span></div>
+              </div>
+              <div class="kcard dead">
+                <div class="top"><span class="id">LR-228</span></div>
+                <div class="title">Worktree isolation per card run</div>
+                <div class="meta"><span class="badge b-ready"><span class="dot"></span>verifier set</span></div>
+              </div>
+              <div class="kcard dead">
+                <div class="top"><span class="id">LR-224</span></div>
+                <div class="title">MCP server: expose get_next_task</div>
+                <div class="meta"><span class="badge b-ready"><span class="dot"></span>verifier set</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col">
+            <div class="col-head"><span class="dot" style="width:7px;height:7px;border-radius:9999px;background:var(--st-ready);"></span>Ready <span class="n">3</span></div>
+            <div class="col-body">
+              <div class="kcard">
+                <div class="top"><span class="id">LR-219</span></div>
+                <div class="title">SQLite schema: cards, iterations, runs</div>
+                <div class="meta">
+                  <span class="chip">bun test</span>
+                  <span class="badge">budget 8×500k</span>
+                </div>
+              </div>
+              <div class="kcard">
+                <div class="top"><span class="id">LR-220</span></div>
+                <div class="title">Prompt assembler: stage template + card vars</div>
+                <div class="meta">
+                  <span class="chip">bun test</span>
+                  <span class="badge">budget 6×300k</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col">
+            <div class="col-head"><span class="dot" style="width:7px;height:7px;border-radius:9999px;background:var(--st-running);"></span>Running <span class="n">2</span></div>
+            <div class="col-body">
+              <a class="kcard hot" href="card.html">
+                <div class="top">
+                  <span class="dot-pulse"></span>
+                  <span class="id">LR-217</span>
+                  <span class="badge b-running">iter 3/8</span>
+                </div>
+                <div class="title">omp RPC adapter: spawn, prompt, events, abort</div>
+                <div class="meta">
+                  <span class="badge">omp rpc</span>
+                  <span class="badge">kimi-k3</span>
+                </div>
+                <div class="budget">
+                  <span class="meter"><i style="width: 8%"></i></span>
+                  <span>41k/500k tok</span>
+                </div>
+                <div class="budget">
+                  <span class="meter m-teal"><i style="width: 62%"></i></span>
+                  <span>ctx 62%</span>
+                </div>
+              </a>
+              <a class="kcard hot" href="card.html">
+                <div class="top">
+                  <span class="dot-pulse"></span>
+                  <span class="id">LR-216</span>
+                  <span class="badge b-running">iter 1/6</span>
+                </div>
+                <div class="title">Hono routes: board + card CRUD</div>
+                <div class="meta"><span class="badge">omp rpc</span></div>
+                <div class="budget">
+                  <span class="meter"><i style="width: 4%"></i></span>
+                  <span>19k/400k tok</span>
+                </div>
+              </a>
+            </div>
+          </div>
+
+          <div class="col">
+            <div class="col-head"><span class="dot" style="width:7px;height:7px;border-radius:9999px;background:var(--st-verifying);"></span>Verifying <span class="n">1</span></div>
+            <div class="col-body">
+              <a class="kcard" href="card.html">
+                <div class="top">
+                  <span class="id">LR-214</span>
+                  <span class="badge b-verifying">bun test…</span>
+                </div>
+                <div class="title">Verifier runner: exit codes drive state</div>
+                <div class="meta"><span class="chip">bun test && bun run build</span></div>
+              </a>
+            </div>
+          </div>
+
+          <div class="col">
+            <div class="col-head"><span class="dot" style="width:7px;height:7px;border-radius:9999px;background:var(--st-review);"></span>Review <span class="n">3</span></div>
+            <div class="col-body">
+              <a class="kcard" href="card.html">
+                <div class="top"><span class="id">LR-211</span><span class="badge b-review">human</span></div>
+                <div class="title">Board UI: column + card components</div>
+                <div class="meta"><span class="badge">2 iters</span><span class="badge b-done"><span class="dot"></span>tests pass</span></div>
+              </a>
+              <a class="kcard" href="card.html">
+                <div class="top"><span class="id">LR-209</span><span class="badge b-review">human</span></div>
+                <div class="title">Design tokens ported to CSS variables</div>
+                <div class="meta"><span class="badge">1 iter</span><span class="badge b-done"><span class="dot"></span>tests pass</span></div>
+              </a>
+            </div>
+          </div>
+
+          <div class="col">
+            <div class="col-head"><span class="dot" style="width:7px;height:7px;border-radius:9999px;background:var(--st-blocked);"></span>Blocked <span class="n">1</span></div>
+            <div class="col-body">
+              <a class="kcard" href="card.html" style="border-color: rgb(235 87 87 / 0.3);">
+                <div class="top"><span class="id">LR-208</span><span class="badge b-blocked">budget hit</span></div>
+                <div class="title">Auth broker for multi-harness credentials</div>
+                <div class="meta">
+                  <span class="badge">8/8 iters</span>
+                  <span class="badge b-blocked">same error ×3</span>
+                </div>
+                <div class="budget">
+                  <span class="meter m-red"><i style="width: 100%"></i></span>
+                  <span>500k/500k tok</span>
+                </div>
+              </a>
+            </div>
+          </div>
+
+          <div class="col">
+            <div class="col-head"><span class="dot" style="width:7px;height:7px;border-radius:9999px;background:var(--st-done);"></span>Done <span class="n">12</span></div>
+            <div class="col-body">
+              <div class="kcard dead">
+                <div class="top"><span class="id">LR-204</span><span class="badge b-done"><span class="dot"></span>merged</span></div>
+                <div class="title">Workspace scaffold: bun + hono + vue</div>
+                <div class="meta"><span class="badge">3 iters</span></div>
+              </div>
+              <div class="kcard dead">
+                <div class="top"><span class="id">LR-202</span><span class="badge b-done"><span class="dot"></span>merged</span></div>
+                <div class="title">Repo conventions: English-only, AGENTS.md</div>
+                <div class="meta"><span class="badge">1 iter</span></div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

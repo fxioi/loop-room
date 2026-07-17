@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LR-217 — Loop Room</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .card-layout {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 12px;
+      align-items: start;
+    }
+    .spec { display: flex; flex-direction: column; gap: 12px; }
+    .field { padding: 12px 16px; }
+    .field .label {
+      font-size: 11px;
+      color: var(--ash);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 6px;
+    }
+    .field .value { font-size: 13px; color: var(--mist); }
+
+    .iter {
+      border: 1px solid var(--graphite);
+      border-radius: var(--r-card);
+      background: var(--carbon);
+      overflow: hidden;
+    }
+    .iter-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 16px;
+      font-size: 12px;
+    }
+    .iter-head .n { font-family: var(--font-mono); color: var(--ash); }
+    .iter-head .when { margin-left: auto; color: var(--ash); font-size: 11px; font-family: var(--font-mono); }
+    .iter-body { padding: 0 16px 12px; display: flex; flex-direction: column; gap: 8px; }
+    .step {
+      display: flex;
+      gap: 10px;
+      font-size: 12px;
+      align-items: baseline;
+    }
+    .step .tag {
+      flex-shrink: 0;
+      width: 64px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--ash);
+      text-transform: uppercase;
+    }
+    .stream {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 1.7;
+      color: var(--fog);
+      max-height: 180px;
+      overflow-y: auto;
+    }
+    .stream .t { color: var(--ash); margin-right: 8px; }
+    .stream .tool { color: var(--teal); }
+    .stream .warn { color: var(--red); }
+    .kv { display: flex; justify-content: space-between; font-size: 12px; padding: 3px 0; }
+    .kv .k { color: var(--ash); }
+    .kv .v { font-family: var(--font-mono); color: var(--mist); }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-dot"></span>LOOP ROOM</div>
+      <a class="nav-item" href="projects.html">Projects</a>
+      <a class="nav-item active" href="board.html">Board</a>
+      <a class="nav-item" href="runs.html">Runs</a>
+      <a class="nav-item" href="stage.html">Stages</a>
+      <div class="spacer"></div>
+      <a class="nav-item" href="index.html">Prototypes</a>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <div class="crumbs">
+          <span class="muted">loop-room</span>
+          <span class="sep">/</span>
+          <span class="muted">Board</span>
+          <span class="sep">/</span>
+          <span class="here mono">LR-217</span>
+        </div>
+        <div class="actions">
+          <button class="btn">Pause loop</button>
+          <button class="btn btn-danger">Abort</button>
+          <button class="btn btn-primary">Retry iteration</button>
+        </div>
+      </header>
+
+      <div class="content">
+        <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 20px;">
+          <span class="dot-pulse"></span>
+          <h1>omp RPC adapter: spawn, prompt, events, abort</h1>
+          <span class="badge b-running">running · iter 3/8</span>
+        </div>
+
+        <div class="card-layout">
+          <!-- loop spec -->
+          <div class="spec">
+            <div class="panel field">
+              <div class="label">Goal</div>
+              <div class="value">
+                Spawn <span class="mono">omp --mode rpc</span>, send prompts as JSONL,
+                consume the event stream, and support abort within 500ms.
+              </div>
+            </div>
+
+            <div class="panel field">
+              <div class="label">Done condition · external verifier</div>
+              <div class="codeblock"><span class="dim">$</span> bun test
+<span class="dim">$</span> bun run typecheck</div>
+              <div style="display:flex;gap:6px;margin-top:8px;">
+                <span class="chip">exit 0 required</span>
+                <span class="chip">never ask the model</span>
+              </div>
+            </div>
+
+            <div class="panel field">
+              <div class="label">Context package</div>
+              <div class="value" style="display:flex;flex-direction:column;gap:4px;">
+                <span class="mono" style="font-size:12px;">packages/server/src/loop/**</span>
+                <span class="mono" style="font-size:12px;">omp rpc docs (pinned)</span>
+                <span class="mono" style="font-size:12px;">LR-214 output (verifier runner)</span>
+              </div>
+            </div>
+
+            <div class="panel field">
+              <div class="label">Budget &amp; circuit breaker</div>
+              <div class="kv"><span class="k">iterations</span><span class="v">3 / 8</span></div>
+              <div class="kv"><span class="k">tokens</span><span class="v">41,203 / 500,000</span></div>
+              <div class="kv"><span class="k">wall clock</span><span class="v">9m / 45m</span></div>
+              <div class="kv"><span class="k">same-error trip</span><span class="v">0 / 3</span></div>
+            </div>
+
+            <div class="panel field">
+              <div class="label">Context window</div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span class="meter m-teal" style="flex:1;"><i style="width:62%"></i></span>
+                <span class="mono" style="font-size:11px;color:var(--ash);">62%</span>
+              </div>
+              <div class="value muted" style="font-size:11px;margin-top:8px;">
+                Hygiene rule: fresh session at iter 5, or at 80% — compressed summary carries over.
+              </div>
+            </div>
+          </div>
+
+          <!-- iteration timeline -->
+          <div style="display:flex;flex-direction:column;gap:12px;">
+            <div class="iter">
+              <div class="iter-head">
+                <span class="n">iter 01</span>
+                <span class="badge b-done"><span class="dot"></span>verify pass</span>
+                <span class="badge">12,402 tok</span>
+                <span class="when">14:02 → 14:05</span>
+              </div>
+              <div class="iter-body">
+                <div class="step"><span class="tag">prompt</span><span class="muted">stage=development · template v3 · vars interpolated (goal, context, budget)</span></div>
+                <div class="step"><span class="tag">patch</span><span class="muted">+src/loop/rpc-client.ts · spawn + readline framing</span></div>
+                <div class="step"><span class="tag">verify</span><span class="badge b-done"><span class="dot"></span>bun test exit 0 (4/4)</span></div>
+              </div>
+            </div>
+
+            <div class="iter">
+              <div class="iter-head">
+                <span class="n">iter 02</span>
+                <span class="badge b-blocked"><span class="dot"></span>verify fail</span>
+                <span class="badge">18,977 tok</span>
+                <span class="when">14:06 → 14:11</span>
+              </div>
+              <div class="iter-body">
+                <div class="step"><span class="tag">prompt</span><span class="muted">same template + <span style="color:var(--teal);">last_error</span> injected</span></div>
+                <div class="step"><span class="tag">patch</span><span class="muted">~rpc-client.ts · event correlation by id</span></div>
+                <div class="step"><span class="tag">verify</span></div>
+                <div class="codeblock"><span class="err">✗ rpc-client &gt; abort resolves within 500ms</span>
+<span class="dim">  Expected: &lt;= 500</span>
+<span class="dim">  Received: 1204</span>
+<span class="err">exit 1 — fed back into iter 03 prompt</span></div>
+              </div>
+            </div>
+
+            <div class="iter" style="border-color: rgb(228 242 34 / 0.3);">
+              <div class="iter-head">
+                <span class="n">iter 03</span>
+                <span class="badge b-running"><span class="dot"></span>in progress</span>
+                <span class="badge">9,824 tok</span>
+                <span class="when">14:12 → now</span>
+              </div>
+              <div class="iter-body">
+                <div class="stream">
+                  <div><span class="t">14:12:01</span>prompt dispatched · template v3 · session fresh</div>
+                  <div><span class="t">14:12:04</span><span class="tool">read</span> packages/server/src/loop/rpc-client.ts</div>
+                  <div><span class="t">14:12:19</span><span class="tool">edit</span> rpc-client.ts · abort now races process kill vs drain timeout</div>
+                  <div><span class="t">14:13:40</span><span class="tool">bash</span> bun test</div>
+                  <div><span class="t">14:13:44</span><span class="warn">✗ 1 failing — same test, latency 550ms (was 1204ms)</span></div>
+                  <div><span class="t">14:13:44</span><span class="tool">edit</span> rpc-client.ts · hard-kill fallback at 450ms</div>
+                  <div><span class="t">14:14:02</span><span class="tool">bash</span> bun test</div>
+                </div>
+              </div>
+            </div>
+
+            <p class="muted" style="font-size:11px;font-family:var(--font-mono);margin:0;">
+              state transitions are driven by verifier exit codes, not by the model ·
+              fail → patch+retry · budget trip → blocked · pass → review
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

@@ -47,5 +47,6 @@ console.log(`[server] listening on http://localhost:${port}`)
 
 export default {
   port,
+  idleTimeout: 255,
   fetch: app.fetch,
 }

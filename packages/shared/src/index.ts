@@ -35,6 +35,8 @@ export interface Board {
   projectId: string
   name: string
   description: string | null
+  /** When on, the dispatcher auto-runs ready cards (with verifiers) serially. */
+  autoDispatch: boolean
   /** ISO timestamp when archived; null while active. */
   archivedAt: string | null
   createdAt: string
@@ -147,6 +149,10 @@ export interface Run {
   reason: string | null
   iterations: number
   tokens: number
+  /** Isolated worktree the run executed in (null for legacy in-place runs). */
+  worktree: string | null
+  /** Branch backing the worktree, kept for human review/merge. */
+  branch: string | null
   startedAt: string
   endedAt: string | null
 }
@@ -174,6 +180,7 @@ export interface RunDetail {
 export type BoardEvent =
   | { type: 'card'; card: Card }
   | { type: 'iteration'; cardId: string }
+  | { type: 'notice'; message: string }
 
 /** POST /api/projects/:projectId/boards body. */
 export const createBoardSchema = z.object({
@@ -187,6 +194,7 @@ export const updateBoardSchema = z
   .object({
     name: nameField.optional(),
     description: descriptionField.nullish(),
+    autoDispatch: z.boolean().optional(),
   })
   .refine((obj) => Object.keys(obj).length > 0, {
     message: 'At least one field is required',

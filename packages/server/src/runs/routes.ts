@@ -32,7 +32,14 @@ export const boardEventsApi = new Hono().get('/:boardId/events', (c) => {
     const unsubscribe = subscribe(boardId, (event) => {
       void stream.writeSSE({ data: JSON.stringify(event) })
     })
-    stream.onAbort(unsubscribe)
+    // Heartbeat: keeps the connection under Bun.serve's idle timeout.
+    const heartbeat = setInterval(() => {
+      void stream.writeSSE({ event: 'ping', data: '{}' })
+    }, 25_000)
+    stream.onAbort(() => {
+      clearInterval(heartbeat)
+      unsubscribe()
+    })
     await new Promise<void>(() => undefined)
   })
 })

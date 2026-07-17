@@ -29,6 +29,12 @@ if (!projectColumns.some((col) => col.name === 'archived_at')) {
   db.run('ALTER TABLE projects ADD COLUMN archived_at TEXT')
 }
 
+// Migration: boards gained auto_dispatch with the dispatcher (P2).
+const boardColumns = db.query('PRAGMA table_info(boards)').all() as { name: string }[]
+if (boardColumns.length > 0 && !boardColumns.some((col) => col.name === 'auto_dispatch')) {
+  db.run('ALTER TABLE boards ADD COLUMN auto_dispatch INTEGER NOT NULL DEFAULT 0')
+}
+
 db.run(`
   CREATE TABLE IF NOT EXISTS boards (
     id TEXT PRIMARY KEY,
@@ -92,3 +98,14 @@ db.run(`
   )
 `)
 db.run('CREATE INDEX IF NOT EXISTS idx_iterations_run ON iterations(run_id)')
+
+// Migration: runs gained worktree/branch with worktree isolation (P2).
+const runColumns = db.query('PRAGMA table_info(runs)').all() as { name: string }[]
+if (runColumns.length > 0) {
+  if (!runColumns.some((col) => col.name === 'worktree')) {
+    db.run('ALTER TABLE runs ADD COLUMN worktree TEXT')
+  }
+  if (!runColumns.some((col) => col.name === 'branch')) {
+    db.run('ALTER TABLE runs ADD COLUMN branch TEXT')
+  }
+}

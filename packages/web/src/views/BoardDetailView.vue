@@ -41,9 +41,22 @@ onMounted(async () => {
     void store.fetchAll(boardId)
     events = new EventSource(`/api/boards/${boardId}/events`)
     events.onmessage = (message) => {
-      const event = JSON.parse(message.data) as BoardEvent
-      if (event.type === 'card') store.upsertCard(event.card)
+      let event: BoardEvent
+      try {
+        event = JSON.parse(message.data) as BoardEvent
+      }
+      catch {
+        return
+      }
+      if (event.type === 'card') {
+        const before = store.cards.find((c) => c.id === event.card.id)
+        store.upsertCard(event.card)
+        if (event.card.status === 'blocked' && before?.status !== 'blocked') {
+          pushToast(`Blocked: ${event.card.title}`, 'blocked')
+        }
+      }
       if (event.type === 'iteration') store.runTick++
+      if (event.type === 'notice') pushToast(event.message, 'notice')
     }
   }
 })
@@ -53,6 +66,24 @@ onUnmounted(() => {
   events?.close()
   events = null
 })
+
+/* ---------- toasts ---------- */
+
+interface Toast {
+  id: number
+  text: string
+  tone: 'notice' | 'blocked'
+}
+const toasts = shallowRef<Toast[]>([])
+let toastSeq = 0
+
+function pushToast(text: string, tone: Toast['tone']): void {
+  const id = ++toastSeq
+  toasts.value = [...toasts.value, { id, text, tone }]
+  setTimeout(() => {
+    toasts.value = toasts.value.filter((t) => t.id !== id)
+  }, 8000)
+}
 
 const byStatus = computed<Record<CardStatus, Card[]>>(() => {
   const grouped: Record<CardStatus, Card[]> = {
@@ -180,6 +211,15 @@ async function startRun(card: Card, event: MouseEvent): Promise<void> {
           Archived
         </button>
       </span>
+      <button
+        class="btn auto-toggle"
+        :class="{ on: currentBoard?.autoDispatch }"
+        :title="currentBoard?.autoDispatch ? 'Auto-dispatch is on: ready cards run serially' : 'Auto-dispatch is off'"
+        @click="store.setAutoDispatch(!currentBoard?.autoDispatch)"
+      >
+        <span class="dot-pulse" v-if="currentBoard?.autoDispatch" />
+        Auto {{ currentBoard?.autoDispatch ? 'on' : 'off' }}
+      </button>
       <button v-if="!viewingArchived" class="btn btn-primary" @click="formTarget = 'create'">
         New card
       </button>
@@ -276,6 +316,18 @@ async function startRun(card: Card, event: MouseEvent): Promise<void> {
 
   <CardRunModal v-if="runTarget" :card="runTarget" @close="runTarget = null" />
 
+  <div class="toast-stack">
+    <div
+      v-for="toast in toasts"
+      :key="toast.id"
+      class="toast"
+      :class="toast.tone"
+      @click="toasts = toasts.filter((t) => t.id !== toast.id)"
+    >
+      {{ toast.text }}
+    </div>
+  </div>
+
   <div v-if="runError" class="run-error" @click="runError = null">
     {{ runError }}
   </div>
@@ -356,6 +408,33 @@ async function startRun(card: Card, event: MouseEvent): Promise<void> {
   font-size: 12px;
   cursor: pointer;
   z-index: 40;
+}
+
+.auto-toggle.on { border-color: rgb(228 242 34 / 0.4); color: var(--bone); }
+
+.toast-stack {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 40;
+}
+.toast {
+  max-width: 420px;
+  padding: 10px 14px;
+  border-radius: var(--r-input);
+  font-size: 12px;
+  cursor: pointer;
+  background: var(--obsidian);
+  border: 1px solid var(--smoke);
+  color: var(--mist);
+}
+.toast.blocked {
+  background: rgb(235 87 87 / 0.12);
+  border-color: rgb(235 87 87 / 0.4);
+  color: var(--red);
 }
 
 .empty {

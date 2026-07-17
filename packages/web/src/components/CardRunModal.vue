@@ -69,9 +69,11 @@ const STATUS_LABEL: Record<string, string> = {
           </span>
           <span class="mono muted">iter {{ detail.run.iterations }}/{{ card.maxIterations }}</span>
           <span class="mono muted">{{ detail.run.tokens.toLocaleString() }} tok</span>
+          <span v-if="detail.run.branch" class="chip mono">{{ detail.run.branch }}</span>
         </template>
         <span v-else class="muted">No runs yet.</span>
       </div>
+      <p v-if="detail.run?.worktree" class="mono muted worktree">{{ detail.run.worktree }}</p>
       <p v-if="detail.run?.reason" class="reason">{{ detail.run.reason }}</p>
 
       <div v-if="detail.iterations.length > 0" class="iters">
@@ -159,4 +161,5 @@ const STATUS_LABEL: Record<string, string> = {
 }
 .footer { display: flex; justify-content: flex-end; gap: 8px; }
 .b-ready { color: var(--mist); }
+.worktree { margin: 0; font-size: 11px; }
 </style>

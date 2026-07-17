@@ -15,6 +15,7 @@ import { buildPrompt } from './prompt'
 import { RpcSession } from './rpc'
 import { gitClean } from './shell'
 import { verify } from './verifier'
+import { prepareWorktree } from './worktree'
 
 /* ---------- run / iteration persistence ---------- */
 
@@ -27,6 +28,8 @@ interface RunRow {
   reason: string | null
   iterations: number
   tokens: number
+  worktree: string | null
+  branch: string | null
   started_at: string
   ended_at: string | null
 }
@@ -52,6 +55,8 @@ const toRun = (row: RunRow): Run => ({
   reason: row.reason,
   iterations: row.iterations,
   tokens: row.tokens,
+  worktree: row.worktree,
+  branch: row.branch,
   startedAt: row.started_at,
   endedAt: row.ended_at,
 })
@@ -104,6 +109,7 @@ interface ActiveRun {
 }
 
 const activeRuns = new Map<string, ActiveRun>()
+const activeBoards = new Set<string>()
 
 /** Precondition failure surfaced to the API as 409. */
 export class RunRejected extends Error {}
@@ -132,12 +138,20 @@ export async function startRun(cardId: string): Promise<Run> {
     throw new RunRejected(`Working tree is not clean: ${tree.detail}. Commit or stash first.`)
   }
 
+  let worktree
+  try {
+    worktree = await prepareWorktree(project.path, cardId)
+  }
+  catch (error) {
+    throw new RunRejected(error instanceof Error ? error.message : String(error))
+  }
+
   const runId = crypto.randomUUID()
   const now = new Date().toISOString()
   db.query(
-    `INSERT INTO runs (id, card_id, board_id, pid, status, iterations, tokens, started_at)
-     VALUES (?, ?, ?, NULL, 'active', 0, 0, ?)`,
-  ).run(runId, cardId, card.boardId, now)
+    `INSERT INTO runs (id, card_id, board_id, pid, status, iterations, tokens, worktree, branch, started_at)
+     VALUES (?, ?, ?, NULL, 'active', 0, 0, ?, ?, ?)`,
+  ).run(runId, cardId, card.boardId, worktree.path, worktree.branch, now)
   cards.setCardStatus(cardId, 'running')
   broadcastCard(cardId)
 
@@ -147,9 +161,14 @@ export async function startRun(cardId: string): Promise<Run> {
     agentEnded: () => undefined,
   }
   activeRuns.set(cardId, controller)
-  void execute(runId, card, project, controller)
+  activeBoards.add(card.boardId)
+  void execute(runId, card, project, worktree.path, controller)
     .catch(() => undefined)
-    .finally(() => activeRuns.delete(cardId))
+    .finally(() => {
+      activeRuns.delete(cardId)
+      activeBoards.delete(card.boardId)
+      void maybeDispatch(card.boardId)
+    })
 
   return getRunById(runId) as Run
 }
@@ -205,6 +224,43 @@ export function reconcileRuns(): void {
   }
 }
 
+/* ---------- dispatcher ---------- */
+
+const dispatching = new Set<string>()
+
+/**
+ * Event-driven serial dispatcher: when a board has auto-dispatch on and no
+ * active run, the top ready card that has a verifier starts a run. Cards
+ * without verifiers are skipped by design — they can never auto-run.
+ */
+export async function maybeDispatch(boardId: string): Promise<void> {
+  const board = boards.getBoard(boardId)
+  if (!board || !board.autoDispatch || board.archivedAt) return
+  if (activeBoards.has(boardId) || dispatching.has(boardId)) return
+
+  const next = cards
+    .listCards(boardId)
+    .find((c) => c.status === 'ready' && c.doneCondition.length > 0)
+  if (!next) return
+
+  dispatching.add(boardId)
+  try {
+    await startRun(next.id)
+  }
+  catch (error) {
+    if (error instanceof RunRejected) {
+      console.warn(`[dispatch] board ${boardId}: ${error.message}`)
+      broadcast(boardId, { type: 'notice', message: `Dispatch skipped: ${error.message}` })
+    }
+    else {
+      throw error
+    }
+  }
+  finally {
+    dispatching.delete(boardId)
+  }
+}
+
 /* ---------- the loop ---------- */
 
 function finishRun(runId: string, outcome: RunOutcome, reason: string | null, tokens: number): void {
@@ -217,6 +273,7 @@ async function execute(
   runId: string,
   card: Card,
   project: Project,
+  cwd: string,
   controller: ActiveRun,
 ): Promise<void> {
   let lastError: string | null = null
@@ -231,10 +288,20 @@ async function execute(
     cards.setCardStatus(card.id, next)
     broadcastCard(card.id)
     broadcast(card.boardId, { type: 'iteration', cardId: card.id })
+    // Post-run hygiene: the main checkout must stay untouched.
+    void gitClean(project.path).then((tree) => {
+      if (!tree.clean) {
+        console.warn(`[run] main checkout polluted during run ${runId}`)
+        broadcast(card.boardId, {
+          type: 'notice',
+          message: 'Warning: the run left changes in the main checkout',
+        })
+      }
+    })
   }
 
   try {
-    session = await RpcSession.start(project.path, {
+    session = await RpcSession.start(cwd, {
       onEvent: (event) => {
         if (event.type === 'agent_end') controller.agentEnded()
       },
@@ -248,7 +315,7 @@ async function execute(
       if (controller.abortRequested) throw new Trip('__aborted__')
       if (Date.now() > deadline) throw new Trip(`time budget exceeded (${card.maxMinutes}m)`)
 
-      const prompt = buildPrompt(card, n, lastError)
+      const prompt = buildPrompt(card, n, lastError, cwd)
       const iterationId = crypto.randomUUID()
       db.query(
         'INSERT INTO iterations (id, run_id, n, prompt, created_at) VALUES (?, ?, ?, ?, ?)',
@@ -283,7 +350,7 @@ async function execute(
       cards.setCardStatus(card.id, 'verifying')
       broadcastCard(card.id)
 
-      const result = await verify(card.doneCondition, project.path)
+      const result = await verify(card.doneCondition, cwd)
       db.query(
         'UPDATE iterations SET exit_code = ?, verifier_output = ?, tokens = ?, ended_at = ? WHERE id = ?',
       ).run(

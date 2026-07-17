@@ -1,6 +1,7 @@
 import { updateBoardSchema, createCardSchema } from '@loop-room/shared'
 import { Hono } from 'hono'
 import * as cardStore from '../cards/store'
+import { maybeDispatch } from '../runner/engine'
 import * as store from './store'
 
 export const boardsApi = new Hono()
@@ -17,6 +18,7 @@ export const boardsApi = new Hono()
     }
     const board = store.updateBoard(c.req.param('id'), parsed.data)
     if (!board) return c.json({ error: 'Board not found' }, 404)
+    if (board.autoDispatch) void maybeDispatch(board.id)
     return c.json(board)
   })
   .post('/:id/archive', (c) => {

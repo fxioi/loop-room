@@ -138,8 +138,8 @@ export function moveCard(id: string, input: MoveCardInput): Card | null | 'inval
   if (!card || card.archivedAt) return null
 
   const allowed: Record<string, HumanStatus[]> = {
-    backlog: ['ready'],
-    ready: ['backlog'],
+    backlog: ['backlog', 'ready'],
+    ready: ['backlog', 'ready'],
     blocked: ['ready'],
     review: ['ready'],
   }

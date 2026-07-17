@@ -90,6 +90,13 @@ export const useCardsStore = defineStore('cards', () => {
     else if (!viewingArchived.value) cards.value = [...cards.value, card]
   }
 
+  async function setAutoDispatch(flag: boolean): Promise<void> {
+    if (!currentBoard.value) return
+    currentBoard.value = await api.updateBoard(currentBoard.value.id, {
+      autoDispatch: flag,
+    })
+  }
+
   async function complete(id: string): Promise<void> {
     const card = await api.completeCard(id)
     upsertCard(card)
@@ -112,6 +119,7 @@ export const useCardsStore = defineStore('cards', () => {
     archive,
     unarchive,
     upsertCard,
+    setAutoDispatch,
     complete,
   }
 })

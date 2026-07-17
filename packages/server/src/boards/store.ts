@@ -6,6 +6,7 @@ interface BoardRow {
   project_id: string
   name: string
   description: string | null
+  auto_dispatch: number
   archived_at: string | null
   created_at: string
   updated_at: string
@@ -17,6 +18,7 @@ function toBoard(row: BoardRow): Board {
     projectId: row.project_id,
     name: row.name,
     description: row.description,
+    autoDispatch: row.auto_dispatch === 1,
     archivedAt: row.archived_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -50,6 +52,7 @@ export function insertBoard(projectId: string, input: CreateBoardInput): Board {
     projectId,
     name: input.name,
     description: input.description ?? null,
+    autoDispatch: false,
     archivedAt: null,
     createdAt: now,
     updatedAt: now,
@@ -68,14 +71,12 @@ export function updateBoard(id: string, patch: UpdateBoardInput): Board | null {
     name: patch.name ?? current.name,
     description:
       patch.description === undefined ? current.description : patch.description,
+    autoDispatch: patch.autoDispatch ?? current.autoDispatch,
     updatedAt: new Date().toISOString(),
   }
-  db.query('UPDATE boards SET name = ?, description = ?, updated_at = ? WHERE id = ?').run(
-    next.name,
-    next.description,
-    next.updatedAt,
-    id,
-  )
+  db.query(
+    'UPDATE boards SET name = ?, description = ?, auto_dispatch = ?, updated_at = ? WHERE id = ?',
+  ).run(next.name, next.description, next.autoDispatch ? 1 : 0, next.updatedAt, id)
   return next
 }
 

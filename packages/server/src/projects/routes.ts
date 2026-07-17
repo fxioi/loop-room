@@ -3,7 +3,7 @@ import { Hono } from 'hono'
 import * as store from './store'
 
 export const projectsApi = new Hono()
-  .get('/', (c) => c.json(store.listProjects()))
+  .get('/', (c) => c.json(store.listProjects(c.req.query('archived') === 'true')))
   .post('/', async (c) => {
     const body = await c.req.json().catch(() => null)
     const parsed = createProjectSchema.safeParse(body)
@@ -27,9 +27,13 @@ export const projectsApi = new Hono()
     if (!project) return c.json({ error: 'Project not found' }, 404)
     return c.json(project)
   })
-  .delete('/:id', (c) => {
-    if (!store.deleteProject(c.req.param('id'))) {
-      return c.json({ error: 'Project not found' }, 404)
-    }
-    return c.body(null, 204)
+  .post('/:id/archive', (c) => {
+    const project = store.archiveProject(c.req.param('id'))
+    if (!project) return c.json({ error: 'Project not found' }, 404)
+    return c.json(project)
+  })
+  .post('/:id/unarchive', (c) => {
+    const project = store.unarchiveProject(c.req.param('id'))
+    if (!project) return c.json({ error: 'Project not found' }, 404)
+    return c.json(project)
   })

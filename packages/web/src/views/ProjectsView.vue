@@ -7,7 +7,7 @@ import ProjectFormModal from '@/components/ProjectFormModal.vue'
 import { useProjectsStore } from '@/stores/projects'
 
 const store = useProjectsStore()
-const { projects, loading, error } = storeToRefs(store)
+const { projects, loading, error, viewingArchived } = storeToRefs(store)
 
 const query = shallowRef('')
 const filtered = computed(() => {
@@ -19,9 +19,9 @@ const filtered = computed(() => {
 })
 
 const formTarget = shallowRef<Project | 'create' | null>(null)
-const deleteTarget = shallowRef<Project | null>(null)
-const deleting = shallowRef(false)
-const deleteError = shallowRef<string | null>(null)
+const archiveTarget = shallowRef<Project | null>(null)
+const archiving = shallowRef(false)
+const archiveError = shallowRef<string | null>(null)
 
 onMounted(() => {
   void store.fetchAll()
@@ -35,30 +35,48 @@ function formatDate(iso: string): string {
   })
 }
 
-async function confirmDelete(): Promise<void> {
-  if (!deleteTarget.value) return
-  deleting.value = true
-  deleteError.value = null
+async function confirmArchive(): Promise<void> {
+  if (!archiveTarget.value) return
+  archiving.value = true
+  archiveError.value = null
   try {
-    await store.remove(deleteTarget.value.id)
-    deleteTarget.value = null
+    await store.archive(archiveTarget.value.id)
+    archiveTarget.value = null
   }
   catch (e) {
-    deleteError.value = e instanceof Error ? e.message : String(e)
+    archiveError.value = e instanceof Error ? e.message : String(e)
   }
   finally {
-    deleting.value = false
+    archiving.value = false
   }
 }
 </script>
 
 <template>
   <Teleport to="#topbar-actions">
+    <span class="view-toggle" role="tablist">
+      <button
+        class="toggle-btn"
+        :class="{ active: !viewingArchived }"
+        @click="store.setViewingArchived(false)"
+      >
+        Active
+      </button>
+      <button
+        class="toggle-btn"
+        :class="{ active: viewingArchived }"
+        @click="store.setViewingArchived(true)"
+      >
+        Archived
+      </button>
+    </span>
     <span class="search">
       <input v-model="query" placeholder="Search projects…" aria-label="Search projects" />
       <kbd>⌘K</kbd>
     </span>
-    <button class="btn btn-primary" @click="formTarget = 'create'">New project</button>
+    <button v-if="!viewingArchived" class="btn btn-primary" @click="formTarget = 'create'">
+      New project
+    </button>
   </Teleport>
 
   <p v-if="loading" class="muted">Loading projects…</p>
@@ -72,23 +90,34 @@ async function confirmDelete(): Promise<void> {
     <p class="muted">No projects match “{{ query }}”.</p>
   </div>
 
+  <div v-else-if="projects.length === 0 && viewingArchived" class="panel empty">
+    <p class="muted">No archived projects.</p>
+  </div>
+
   <div v-else-if="projects.length === 0" class="panel empty">
     <p class="muted">No projects yet. Create the first one to start tracking a codebase.</p>
     <button class="btn btn-primary" @click="formTarget = 'create'">New project</button>
   </div>
 
   <div v-else class="grid">
-    <article v-for="p in filtered" :key="p.id" class="project panel">
+    <article v-for="p in filtered" :key="p.id" class="project panel" :class="{ archived: viewingArchived }">
       <div class="head">
         <div class="name">{{ p.name }}</div>
         <div class="path mono">{{ p.path }}</div>
       </div>
       <p v-if="p.description" class="desc">{{ p.description }}</p>
       <div class="foot">
-        <span class="date">Created {{ formatDate(p.createdAt) }}</span>
+        <span class="date">
+          {{ viewingArchived && p.archivedAt ? `Archived ${formatDate(p.archivedAt)}` : `Created ${formatDate(p.createdAt)}` }}
+        </span>
         <span class="ops">
-          <button class="btn btn-sm" @click="formTarget = p">Edit</button>
-          <button class="btn btn-sm btn-danger" @click="deleteTarget = p">Delete</button>
+          <template v-if="viewingArchived">
+            <button class="btn btn-sm" @click="store.unarchive(p.id)">Unarchive</button>
+          </template>
+          <template v-else>
+            <button class="btn btn-sm" @click="formTarget = p">Edit</button>
+            <button class="btn btn-sm" @click="archiveTarget = p">Archive</button>
+          </template>
         </span>
       </div>
     </article>
@@ -100,16 +129,17 @@ async function confirmDelete(): Promise<void> {
     @close="formTarget = null"
   />
 
-  <AppModal v-if="deleteTarget" title="Delete project" @close="deleteTarget = null">
+  <AppModal v-if="archiveTarget" title="Archive project" @close="archiveTarget = null">
     <div class="confirm">
       <p>
-        Delete <strong>{{ deleteTarget.name }}</strong>? This cannot be undone.
+        Archive <strong>{{ archiveTarget.name }}</strong>? It leaves the active list
+        and can be restored anytime.
       </p>
-      <p v-if="deleteError" class="form-error">{{ deleteError }}</p>
+      <p v-if="archiveError" class="form-error">{{ archiveError }}</p>
       <div class="confirm-footer">
-        <button class="btn" @click="deleteTarget = null">Cancel</button>
-        <button class="btn btn-danger" :disabled="deleting" @click="confirmDelete">
-          {{ deleting ? 'Deleting…' : 'Delete' }}
+        <button class="btn" @click="archiveTarget = null">Cancel</button>
+        <button class="btn btn-primary" :disabled="archiving" @click="confirmArchive">
+          {{ archiving ? 'Archiving…' : 'Archive' }}
         </button>
       </div>
     </div>
@@ -130,6 +160,7 @@ async function confirmDelete(): Promise<void> {
   gap: 12px;
 }
 .project:hover { border-color: var(--smoke); }
+.project.archived { opacity: 0.72; }
 
 .head .name { font-weight: 510; color: var(--bone); font-size: 14px; }
 .head .path { font-size: 11px; color: var(--ash); margin-top: 2px; }
@@ -164,4 +195,23 @@ async function confirmDelete(): Promise<void> {
 
 .confirm p { margin: 0 0 12px; }
 .confirm-footer { display: flex; justify-content: flex-end; gap: 8px; }
+
+.view-toggle {
+  display: inline-flex;
+  border: 1px solid var(--graphite);
+  border-radius: var(--r-input);
+  overflow: hidden;
+}
+.toggle-btn {
+  border: none;
+  background: transparent;
+  color: var(--ash);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 510;
+  padding: 5px 12px;
+  cursor: pointer;
+}
+.toggle-btn:hover { color: var(--mist); }
+.toggle-btn.active { background: var(--obsidian); color: var(--bone); }
 </style>

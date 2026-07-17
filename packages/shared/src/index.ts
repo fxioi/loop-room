@@ -19,6 +19,8 @@ export interface Project {
   name: string
   path: string
   description: string | null
+  /** ISO timestamp when archived; null while active. */
+  archivedAt: string | null
   createdAt: string
   updatedAt: string
 }

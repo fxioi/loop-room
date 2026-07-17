@@ -19,3 +19,11 @@ db.run(`
     updated_at TEXT NOT NULL
   )
 `)
+
+// Migration: projects gained archived_at after the first schema shipped.
+const projectColumns = db.query('PRAGMA table_info(projects)').all() as {
+  name: string
+}[]
+if (!projectColumns.some((col) => col.name === 'archived_at')) {
+  db.run('ALTER TABLE projects ADD COLUMN archived_at TEXT')
+}

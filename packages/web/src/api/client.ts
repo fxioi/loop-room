@@ -23,11 +23,14 @@ const json = (body: unknown): RequestInit => ({
 })
 
 export const api = {
-  listProjects: () => request<Project[]>('/api/projects'),
+  listProjects: (archived = false) =>
+    request<Project[]>(archived ? '/api/projects?archived=true' : '/api/projects'),
   createProject: (input: CreateProjectInput) =>
     request<Project>('/api/projects', { method: 'POST', ...json(input) }),
   updateProject: (id: string, input: UpdateProjectInput) =>
     request<Project>(`/api/projects/${id}`, { method: 'PATCH', ...json(input) }),
-  deleteProject: (id: string) =>
-    request<void>(`/api/projects/${id}`, { method: 'DELETE' }),
+  archiveProject: (id: string) =>
+    request<Project>(`/api/projects/${id}/archive`, { method: 'POST' }),
+  unarchiveProject: (id: string) =>
+    request<Project>(`/api/projects/${id}/unarchive`, { method: 'POST' }),
 }

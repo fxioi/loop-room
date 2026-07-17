@@ -6,6 +6,7 @@ interface ProjectRow {
   name: string
   path: string
   description: string | null
+  archived_at: string | null
   created_at: string
   updated_at: string
 }
@@ -16,14 +17,20 @@ function toProject(row: ProjectRow): Project {
     name: row.name,
     path: row.path,
     description: row.description,
+    archivedAt: row.archived_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }
 }
 
-export function listProjects(): Project[] {
+/** Lists active projects by default; pass archived=true for the archive box. */
+export function listProjects(archived = false): Project[] {
   const rows = db
-    .query('SELECT * FROM projects ORDER BY created_at DESC')
+    .query(
+      `SELECT * FROM projects
+       WHERE archived_at IS ${archived ? 'NOT NULL' : 'NULL'}
+       ORDER BY created_at DESC`,
+    )
     .all() as ProjectRow[]
   return rows.map(toProject)
 }
@@ -43,6 +50,7 @@ export function insertProject(input: CreateProjectInput): Project {
     name: input.name,
     path: input.path,
     description: input.description ?? null,
+    archivedAt: null,
     createdAt: now,
     updatedAt: now,
   }
@@ -69,7 +77,29 @@ export function updateProject(id: string, patch: UpdateProjectInput): Project | 
   return next
 }
 
-export function deleteProject(id: string): boolean {
-  const result = db.query('DELETE FROM projects WHERE id = ?').run(id)
-  return result.changes > 0
+/** Sets archived_at. Idempotent: archiving an archived project returns it unchanged. */
+export function archiveProject(id: string): Project | null {
+  const current = getProject(id)
+  if (!current) return null
+  if (current.archivedAt) return current
+  const now = new Date().toISOString()
+  db.query('UPDATE projects SET archived_at = ?, updated_at = ? WHERE id = ?').run(
+    now,
+    now,
+    id,
+  )
+  return { ...current, archivedAt: now, updatedAt: now }
+}
+
+/** Clears archived_at. Idempotent like its counterpart. */
+export function unarchiveProject(id: string): Project | null {
+  const current = getProject(id)
+  if (!current) return null
+  if (!current.archivedAt) return current
+  const now = new Date().toISOString()
+  db.query('UPDATE projects SET archived_at = NULL, updated_at = ? WHERE id = ?').run(
+    now,
+    id,
+  )
+  return { ...current, archivedAt: null, updatedAt: now }
 }

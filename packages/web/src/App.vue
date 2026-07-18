@@ -9,7 +9,7 @@ import AppTopbar from '@/components/AppTopbar.vue'
     <div class="main">
       <AppTopbar />
       <div class="content">
-        <router-view />
+        <router-view :key="$route.fullPath" />
       </div>
     </div>
   </div>

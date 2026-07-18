@@ -157,7 +157,9 @@ export class RpcSession {
     return this.command({ type: 'abort' })
   }
 
-  getState(): Promise<{ contextUsage?: { tokens?: number; percent?: number } }> {
+  getState(): Promise<{
+    contextUsage?: { tokens?: number; contextWindow?: number; percent?: number }
+  }> {
     return this.command({ type: 'get_state' })
   }
 

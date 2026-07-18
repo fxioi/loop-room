@@ -20,6 +20,9 @@ export const projectsApi = new Hono()
     return c.json(project)
   })
   .patch('/:id', async (c) => {
+    if (store.getProject(c.req.param('id'))?.archivedAt) {
+      return c.json({ error: 'Archived projects are read-only' }, 409)
+    }
     const body = await c.req.json().catch(() => null)
     const parsed = updateProjectSchema.safeParse(body)
     if (!parsed.success) {
@@ -51,8 +54,12 @@ export const projectsApi = new Hono()
     )
   })
   .post('/:projectId/boards', async (c) => {
-    if (!store.getProject(c.req.param('projectId'))) {
+    const project = store.getProject(c.req.param('projectId'))
+    if (!project) {
       return c.json({ error: 'Project not found' }, 404)
+    }
+    if (project.archivedAt) {
+      return c.json({ error: 'Archived projects are read-only' }, 409)
     }
     const body = await c.req.json().catch(() => null)
     const parsed = createBoardSchema.safeParse(body)

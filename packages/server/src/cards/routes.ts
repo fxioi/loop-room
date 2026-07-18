@@ -10,6 +10,9 @@ export const cardsApi = new Hono()
     return c.json(card)
   })
   .patch('/:id', async (c) => {
+    if (store.getCard(c.req.param('id'))?.archivedAt) {
+      return c.json({ error: 'Archived cards are read-only' }, 409)
+    }
     const body = await c.req.json().catch(() => null)
     const parsed = updateCardSchema.safeParse(body)
     if (!parsed.success) {

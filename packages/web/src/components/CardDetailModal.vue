@@ -21,6 +21,7 @@ const busy = shallowRef(false)
 const error = shallowRef<string | null>(null)
 
 async function refresh(): Promise<void> {
+  error.value = null
   try {
     detail.value = await api.getRunDetail(props.cardId)
   }

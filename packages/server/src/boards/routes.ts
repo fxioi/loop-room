@@ -11,6 +11,9 @@ export const boardsApi = new Hono()
     return c.json(board)
   })
   .patch('/:id', async (c) => {
+    if (store.getBoard(c.req.param('id'))?.archivedAt) {
+      return c.json({ error: 'Archived boards are read-only' }, 409)
+    }
     const body = await c.req.json().catch(() => null)
     const parsed = updateBoardSchema.safeParse(body)
     if (!parsed.success) {
@@ -43,8 +46,12 @@ export const boardsApi = new Hono()
     )
   })
   .post('/:boardId/cards', async (c) => {
-    if (!store.getBoard(c.req.param('boardId'))) {
+    const board = store.getBoard(c.req.param('boardId'))
+    if (!board) {
       return c.json({ error: 'Board not found' }, 404)
+    }
+    if (board.archivedAt) {
+      return c.json({ error: 'Archived boards are read-only' }, 409)
     }
     const body = await c.req.json().catch(() => null)
     const parsed = createCardSchema.safeParse(body)

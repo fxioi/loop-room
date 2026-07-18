@@ -19,10 +19,12 @@ export async function verify(commands: string[], cwd: string): Promise<VerifyRes
     log.push(`$ ${cmd}\n${result.output}\n(exit ${result.code})`)
     if (result.code !== 0) {
       const tail = result.output.slice(-200)
+      const note = result.timedOut ? '(timed out) ' : ''
       return {
         ok: false,
-        digest: log.join('\n').slice(-2000),
-        signature: `${cmd}::${tail}`,
+        digest: `${log.join('\n')}\n${note}`.slice(-2000),
+        // LR-M4: collapse digits so volatile timings don't defeat the x3 trip.
+        signature: `${cmd}::${note}${tail}`.replaceAll(/\d+/g, '#'),
       }
     }
   }

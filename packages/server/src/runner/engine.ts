@@ -147,16 +147,31 @@ export async function startRun(cardId: string): Promise<Run> {
   if (!board || board.archivedAt || !project || project.archivedAt) {
     throw new RunRejected('Parent board or project is archived')
   }
-  const tree = await gitClean(project.path)
-  if (!tree.clean) {
-    throw new RunRejected(`Working tree is not clean: ${tree.detail}. Commit or stash first.`)
+
+  // LR-H6: register BEFORE the awaits so a concurrent startRun for the same
+  // card loses the race here instead of destroying a live worktree.
+  const controller: ActiveRun = {
+    session: null,
+    abortRequested: false,
+    tripReason: null,
+    agentEnded: () => undefined,
+    activity: null,
   }
+  activeRuns.set(cardId, controller)
+  activeBoards.add(card.boardId)
 
   let worktree
   try {
+    const tree = await gitClean(project.path)
+    if (!tree.clean) {
+      throw new RunRejected(`Working tree is not clean: ${tree.detail}. Commit or stash first.`)
+    }
     worktree = await prepareWorktree(project.path, cardId)
   }
   catch (error) {
+    activeRuns.delete(cardId)
+    activeBoards.delete(card.boardId)
+    if (error instanceof RunRejected) throw error
     throw new RunRejected(error instanceof Error ? error.message : String(error))
   }
 
@@ -169,15 +184,6 @@ export async function startRun(cardId: string): Promise<Run> {
   cards.setCardStatus(cardId, 'running')
   broadcastCard(cardId)
 
-  const controller: ActiveRun = {
-    session: null,
-    abortRequested: false,
-    tripReason: null,
-    agentEnded: () => undefined,
-    activity: null,
-  }
-  activeRuns.set(cardId, controller)
-  activeBoards.add(card.boardId)
   void execute(runId, card, project, worktree.path, controller)
     .catch(() => undefined)
     .finally(() => {
@@ -248,6 +254,7 @@ export function reconcileRuns(): void {
     .query("SELECT * FROM runs WHERE status = 'active'")
     .all() as RunRow[]
   const now = new Date().toISOString()
+  const requeuedBoards = new Set<string>()
   for (const run of orphans) {
     db.query(
       "UPDATE runs SET status = 'error', reason = 'server restarted', ended_at = ? WHERE id = ?",
@@ -255,7 +262,12 @@ export function reconcileRuns(): void {
     const card = cards.getCard(run.card_id)
     if (card && (card.status === 'running' || card.status === 'verifying')) {
       cards.setCardStatus(card.id, 'ready')
+      requeuedBoards.add(card.boardId)
     }
+  }
+  // LR-L6: requeued boards deserve a fresh dispatch pass.
+  for (const boardId of requeuedBoards) {
+    void maybeDispatch(boardId)
   }
 }
 
@@ -416,7 +428,11 @@ async function execute(
       try {
         const state = await session.getState()
         tokens = state.contextUsage?.tokens ?? null
-        contextPercent = state.contextUsage?.percent ?? 0
+        // LR-M5: derive usage ourselves; the percent field's scale is
+        // ambiguous across harness versions.
+        const window = state.contextUsage?.contextWindow
+        contextPercent =
+          tokens !== null && window && window > 0 ? tokens / window : 0
       }
       catch {
         // state probe is best-effort; budgets use what we have

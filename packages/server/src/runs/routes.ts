@@ -9,6 +9,9 @@ export function reconcileAtBoot(): void {
 
 export const runsApi = new Hono()
   .post('/:id/run', async (c) => {
+    if (!cards.getCard(c.req.param('id'))) {
+      return c.json({ error: 'Card not found' }, 404)
+    }
     try {
       const run = await startRun(c.req.param('id'))
       return c.json(run, 201)

@@ -45,10 +45,11 @@ Status: `[ ]` open · `[x]` fixed · `[~]` deferred/wontfix.
   recycle a previous run's worktree because runs lock them against gc:
   `worktree remove --force` fails on locked trees. Fix: unlock first,
   treat remove failure as fatal. Verified by a successful rerun.
-- [ ] **LR-H6** startRun TOCTOU: two concurrent starts for the same card can
+- [x] **LR-H6** startRun TOCTOU: two concurrent starts for the same card can
   both pass the active check before either registers, and the second
   prepareWorktree destroys the first run's worktree.
   Fix: register the run in the active map before the awaits.
+  Verified: concurrent double POST returns 201+409.
 
 ## Medium
 
@@ -63,10 +64,10 @@ Status: `[ ]` open · `[x]` fixed · `[~]` deferred/wontfix.
   re-sorts on status/position change.
 - [x] **LR-M3** Live stream duplication: SSE-streamed prefix plus the backlog
   seed shows every line twice. Fix: seed replaces instead of appending.
-- [ ] **LR-M4** Same-failure breaker is fragile: the signature includes raw
+- [x] **LR-M4** Same-failure breaker is fragile: the signature includes raw
   output tails, so volatile content (timings, durations) defeats the ×3 trip.
-  Fix: normalize digits in the signature. `runner/verifier.ts`.
-- [ ] **LR-M5** `contextUsage.percent` scale is unverified; the 0.8 context
+  Fix: digits collapse to `#` in the signature. `runner/verifier.ts`.
+- [x] **LR-M5** `contextUsage.percent` scale is unverified; the 0.8 context
   hygiene threshold may fire early or never. Fix: compute usage as
   tokens/contextWindow instead. `runner/engine.ts`, `runner/rpc.ts`.
 - [x] **LR-M6** CardDetailModal vanishes without emitting close when its card
@@ -86,19 +87,21 @@ Status: `[ ]` open · `[x]` fixed · `[~]` deferred/wontfix.
 
 - [ ] **LR-L1** flushTimer leaks when `RpcSession.start` throws before the
   inner try. `runner/engine.ts`.
-- [ ] **LR-L2** Verifier timeouts are not labeled in the digest log.
-  `runner/verifier.ts`, `runner/shell.ts`.
-- [ ] **LR-L3** `/run` returns 409 (should be 404) for unknown cards.
-  `runs/routes.ts`.
-- [ ] **LR-L4** Move broadcasts only the moved card; sibling positions go
-  stale in other clients. Mitigation: client re-sorts on upsert.
-- [ ] **LR-L5** Archived entities and their children stay writable
-  (PATCH on archived, create under archived parent).
-- [ ] **LR-L6** Boot reconciliation requeues cards but never re-triggers
-  auto-dispatch. `runner/engine.ts`.
-- [ ] **LR-L7** CardDetailModal keeps a stale error banner after a later
-  successful refresh.
-- [ ] **LR-L8** Views capture route params once; board/project switches via
-  param change keep stale data. Fix: key router-view by fullPath.
+- [x] **LR-L2** Verifier timeouts are not labeled in the digest log.
+  Fix: `(timed out)` marker in the failure digest.
+- [x] **LR-L3** `/run` returns 409 (should be 404) for unknown cards.
+  `runs/routes.ts`. Verified: 404.
+- [x] **LR-L4** Move broadcasts only the moved card; sibling positions go
+  stale in other clients. Mitigated: client re-sorts on upsert when
+  status/position changes.
+- [x] **LR-L5** Archived entities and their children stay writable
+  (PATCH on archived, create under archived parent). Fix: 409 guards on
+  all four routes. Verified: PATCH archived card 409.
+- [x] **LR-L6** Boot reconciliation requeues cards but never re-triggers
+  auto-dispatch. Fix: reconcile runs a dispatch pass per affected board.
+- [x] **LR-L7** CardDetailModal keeps a stale error banner after a later
+  successful refresh. Fix: clear at the top of refresh.
+- [x] **LR-L8** Views capture route params once; board/project switches via
+  param change keep stale data. Fix: router-view keyed by fullPath.
 - [~] **LR-L9** Duplicate positions in runner-owned columns (cosmetic only;
   ordering there is undefined by design).

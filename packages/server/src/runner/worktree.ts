@@ -26,7 +26,13 @@ export async function prepareWorktree(repoPath: string, cardId: string): Promise
   }
 
   if (existsSync(path)) {
-    await runShell(`git worktree remove --force ${dir}`, repoPath, 30_000)
+    // Previous runs lock their worktree against gc; unlock before recycling
+    // (ignore the error when it was never locked).
+    await runShell(`git worktree unlock ${dir}`, repoPath, 15_000)
+    const remove = await runShell(`git worktree remove --force ${dir}`, repoPath, 30_000)
+    if (remove.code !== 0) {
+      throw new Error(`git worktree remove failed: ${remove.output.slice(0, 300)}`)
+    }
   }
   await runShell(`git branch -D ${branch}`, repoPath, 15_000)
 

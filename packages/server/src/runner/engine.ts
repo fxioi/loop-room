@@ -249,19 +249,37 @@ export function reconcileRuns(): void {
 
 const dispatching = new Set<string>()
 
+interface LatestRun {
+  status: string
+  ended_at: string | null
+}
+
+/**
+ * Cards whose latest run aborted or errored are ineligible until a human
+ * requeues them (card.updated_at newer than the run's end). Without this,
+ * abort is instantly undone (LR-H4) and errors hot-loop (LR-H5).
+ */
+function isEligible(card: Card): boolean {
+  if (card.status !== 'ready' || card.doneCondition.length === 0) return false
+  const latest = db
+    .query('SELECT status, ended_at FROM runs WHERE card_id = ? ORDER BY started_at DESC LIMIT 1')
+    .get(card.id) as LatestRun | null | undefined
+  if (!latest) return true
+  if (latest.status !== 'aborted' && latest.status !== 'error') return true
+  return latest.ended_at !== null && card.updatedAt > latest.ended_at
+}
+
 /**
  * Event-driven serial dispatcher: when a board has auto-dispatch on and no
- * active run, the top ready card that has a verifier starts a run. Cards
- * without verifiers are skipped by design — they can never auto-run.
+ * active run, the top eligible ready card starts a run. Cards without
+ * verifiers are skipped by design — they can never auto-run.
  */
 export async function maybeDispatch(boardId: string): Promise<void> {
   const board = boards.getBoard(boardId)
   if (!board || !board.autoDispatch || board.archivedAt) return
   if (activeBoards.has(boardId) || dispatching.has(boardId)) return
 
-  const next = cards
-    .listCards(boardId)
-    .find((c) => c.status === 'ready' && c.doneCondition.length > 0)
+  const next = cards.listCards(boardId).find(isEligible)
   if (!next) return
 
   dispatching.add(boardId)

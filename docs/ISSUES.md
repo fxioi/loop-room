@@ -28,11 +28,17 @@ Status: `[ ]` open · `[x]` fixed · `[~]` deferred/wontfix.
   archived-is-read-only contract), and a pass strands it in review where
   complete 404s. Same hole for boards/projects with active descendant runs.
   Fix: 409 on archive with active runs + archived guard in setCardStatus.
-- [ ] **LR-H4** Abort is undone by the dispatcher: on auto-dispatch boards,
+- [x] **LR-H4** Abort is undone by the dispatcher: on auto-dispatch boards,
   settling `aborted` back to ready makes maybeDispatch immediately restart
-  the same card. Fix: dispatcher skips cards whose latest run aborted/errored.
-- [ ] **LR-H5** Error path hot-loops: an engine error requeues the card to
+  the same card. Fix: dispatcher skips cards whose latest run aborted/errored
+  until a human requeues (updated_at newer than the run's end). Verified:
+  no restart after abort; manual requeue dispatches again.
+- [x] **LR-H5** Error path hot-loops: an engine error requeues the card to
   ready and the dispatcher retries instantly, forever. Same fix as LR-H4.
+- [x] **LR-H7** (found during the LR-H4 fix) prepareWorktree could not
+  recycle a previous run's worktree because runs lock them against gc:
+  `worktree remove --force` fails on locked trees. Fix: unlock first,
+  treat remove failure as fatal. Verified by a successful rerun.
 - [ ] **LR-H6** startRun TOCTOU: two concurrent starts for the same card can
   both pass the active check before either registers, and the second
   prepareWorktree destroys the first run's worktree.

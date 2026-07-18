@@ -183,6 +183,19 @@ export type BoardEvent =
   | { type: 'card'; card: Card }
   | { type: 'iteration'; cardId: string }
   | { type: 'notice'; message: string }
+  | { type: 'activity'; cardId: string; lines: ActivityLine[] }
+
+/** One display line of the unified loop timeline (live stream). */
+export interface ActivityLine {
+  ts: string
+  kind: 'tool' | 'text' | 'think' | 'sys' | 'error'
+  text: string
+}
+
+/** GET /api/cards/:id/activity response — buffered lines of the active run. */
+export interface ActivityBacklog {
+  lines: ActivityLine[]
+}
 
 /** POST /api/projects/:projectId/boards body. */
 export const createBoardSchema = z.object({

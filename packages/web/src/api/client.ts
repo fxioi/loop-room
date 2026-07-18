@@ -1,4 +1,5 @@
 import type {
+  ActivityBacklog,
   CreateBoardInput,
   CreateCardInput,
   CreateProjectInput,
@@ -83,6 +84,7 @@ export const api = {
   startRun: (id: string) => request<Run>(`/api/cards/${id}/run`, { method: 'POST' }),
   abortRun: (id: string) => request<void>(`/api/cards/${id}/abort`, { method: 'POST' }),
   getRunDetail: (id: string) => request<RunDetail>(`/api/cards/${id}/run`),
+  getActivity: (id: string) => request<ActivityBacklog>(`/api/cards/${id}/activity`),
   completeCard: (id: string) =>
     request<Card>(`/api/cards/${id}/complete`, { method: 'POST' }),
 }

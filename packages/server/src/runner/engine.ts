@@ -1,4 +1,5 @@
 import type {
+  ActivityLine,
   BoardEvent,
   Card,
   CardStatus,
@@ -11,6 +12,7 @@ import * as boards from '../boards/store'
 import * as cards from '../cards/store'
 import { db } from '../db'
 import * as projects from '../projects/store'
+import { ActivityBuffer } from './activity'
 import { buildPrompt } from './prompt'
 import { RpcSession } from './rpc'
 import { gitClean } from './shell'
@@ -102,6 +104,11 @@ function broadcastCard(cardId: string): void {
   if (card) broadcast(card.boardId, { type: 'card', card })
 }
 
+/** Routes call this after any card mutation so SSE clients stay in sync. */
+export function notifyCard(cardId: string): void {
+  broadcastCard(cardId)
+}
+
 /* ---------- active run registry ---------- */
 
 interface ActiveRun {
@@ -109,6 +116,7 @@ interface ActiveRun {
   abortRequested: boolean
   tripReason: string | null
   agentEnded: () => void
+  activity: ActivityBuffer | null
 }
 
 const activeRuns = new Map<string, ActiveRun>()
@@ -166,6 +174,7 @@ export async function startRun(cardId: string): Promise<Run> {
     abortRequested: false,
     tripReason: null,
     agentEnded: () => undefined,
+    activity: null,
   }
   activeRuns.set(cardId, controller)
   activeBoards.add(card.boardId)
@@ -193,6 +202,11 @@ export async function abortRun(cardId: string): Promise<boolean> {
   }
   void controller.session?.kill()
   return true
+}
+
+/** Buffered live lines of the card's active run (empty when none). */
+export function getActivityLines(cardId: string): ActivityLine[] {
+  return activeRuns.get(cardId)?.activity?.backlog() ?? []
 }
 
 export function getRunDetail(cardId: string): { run: Run | null; iterations: Iteration[] } {
@@ -309,15 +323,22 @@ async function execute(
 
   try {
     let lastEventAt = Date.now()
+    const activity = new ActivityBuffer((batch) => {
+      broadcast(card.boardId, { type: 'activity', cardId: card.id, lines: batch })
+    })
+    controller.activity = activity
+    const flushTimer = setInterval(() => activity.tick(), 300)
     session = await RpcSession.start(cwd, {
       onEvent: (event) => {
         lastEventAt = Date.now()
+        activity.onRpcEvent(event)
         if (event.type === 'agent_end') controller.agentEnded()
       },
       onExit: () => controller.agentEnded(),
     })
     controller.session = session
     db.query('UPDATE runs SET pid = ? WHERE id = ?').run(session.pid, runId)
+    activity.push('sys', `run started · pid ${session.pid} · ${cwd}`)
     await session.newSession()
 
     // Watchdog: silence while the agent holds the floor means a hang.
@@ -346,6 +367,7 @@ async function execute(
       ).run(iterationId, runId, n, prompt, new Date().toISOString())
       db.query('UPDATE runs SET iterations = ? WHERE id = ?').run(n, runId)
       broadcast(card.boardId, { type: 'iteration', cardId: card.id })
+      activity.push('sys', `iteration ${n}/${card.maxIterations} dispatched`)
 
       const agentDone = new Promise<void>((resolve) => {
         controller.agentEnded = resolve
@@ -378,6 +400,7 @@ async function execute(
 
       cards.setCardStatus(card.id, 'verifying')
       broadcastCard(card.id)
+      activity.push('sys', `verifier: ${card.doneCondition.join(' && ')}`)
 
       const result = await verify(card.doneCondition, cwd)
       db.query(
@@ -391,6 +414,10 @@ async function execute(
         iterationId,
       )
       broadcast(card.boardId, { type: 'iteration', cardId: card.id })
+      activity.push(
+        result.ok ? 'sys' : 'error',
+        `verifier exit ${result.ok ? 0 : 1}`,
+      )
 
       if (result.ok) {
         settle('passed', null, 'review')
@@ -405,7 +432,10 @@ async function execute(
       }
 
       // Context hygiene: start a fresh session when the window fills up.
-      if (contextPercent >= 0.8) await session.newSession()
+      if (contextPercent >= 0.8) {
+        await session.newSession()
+        activity.push('sys', 'new session (context hygiene)')
+      }
       cards.setCardStatus(card.id, 'running')
       broadcastCard(card.id)
     }
@@ -413,6 +443,7 @@ async function execute(
     }
     finally {
       clearInterval(watchdog)
+      clearInterval(flushTimer)
     }
   }
   catch (error) {
@@ -429,6 +460,10 @@ async function execute(
     }
   }
   finally {
+    if (controller.activity) {
+      controller.activity.push('sys', 'run finished')
+      controller.activity.flush()
+    }
     await session?.kill()
   }
 }

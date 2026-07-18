@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted } from 'vue'
 
-defineProps<{ title: string }>()
+defineProps<{ title: string; wide?: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 
 function onKeydown(e: KeyboardEvent): void {
@@ -15,7 +15,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 <template>
   <Teleport to="body">
     <div class="backdrop" @click.self="emit('close')">
-      <div class="modal" role="dialog" :aria-label="title">
+      <div class="modal" :class="{ wide }" role="dialog" :aria-label="title">
         <header class="modal-head">
           <h2>{{ title }}</h2>
           <button class="close" aria-label="Close" @click="emit('close')">×</button>
@@ -46,6 +46,18 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   background: var(--carbon);
   border: 1px solid var(--graphite);
   border-radius: var(--r-card);
+}
+
+.modal.wide {
+  width: 1080px;
+  max-height: calc(100vh - 96px);
+  display: flex;
+  flex-direction: column;
+}
+
+.modal.wide .modal-body {
+  padding: 0;
+  overflow-y: auto;
 }
 
 .modal-head {

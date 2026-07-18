@@ -1,6 +1,6 @@
 import { moveCardSchema, updateCardSchema } from '@loop-room/shared'
 import { Hono } from 'hono'
-import { maybeDispatch } from '../runner/engine'
+import { maybeDispatch, notifyCard } from '../runner/engine'
 import * as store from './store'
 
 export const cardsApi = new Hono()
@@ -28,16 +28,19 @@ export const cardsApi = new Hono()
     const card = store.moveCard(c.req.param('id'), parsed.data)
     if (!card) return c.json({ error: 'Card not found' }, 404)
     if (card === 'invalid') return c.json({ error: 'Transition not allowed' }, 409)
+    notifyCard(card.id)
     if (card.status === 'ready') void maybeDispatch(card.boardId)
     return c.json(card)
   })
   .post('/:id/archive', (c) => {
     const card = store.archiveCard(c.req.param('id'))
     if (!card) return c.json({ error: 'Card not found' }, 404)
+    notifyCard(card.id)
     return c.json(card)
   })
   .post('/:id/unarchive', (c) => {
     const card = store.unarchiveCard(c.req.param('id'))
     if (!card) return c.json({ error: 'Card not found' }, 404)
+    notifyCard(card.id)
     return c.json(card)
   })

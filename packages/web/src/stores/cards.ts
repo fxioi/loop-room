@@ -1,4 +1,5 @@
 import type {
+  ActivityLine,
   Board,
   Card,
   CreateCardInput,
@@ -83,6 +84,18 @@ export const useCardsStore = defineStore('cards', () => {
   /** SSE tick: bumps when any iteration lands; run modal refetches on it. */
   const runTick = ref(0)
 
+  /** Live activity lines per card, appended from SSE batches (cap 300). */
+  const activityByCard = ref<Record<string, ActivityLine[]>>({})
+
+  function appendActivity(cardId: string, lines: ActivityLine[]): void {
+    const current = activityByCard.value[cardId] ?? []
+    const next = [...current, ...lines]
+    activityByCard.value = {
+      ...activityByCard.value,
+      [cardId]: next.length > 300 ? next.slice(-300) : next,
+    }
+  }
+
   /** Upserts a card pushed over SSE into the local list. */
   function upsertCard(card: Card): void {
     const index = cards.value.findIndex((c) => c.id === card.id)
@@ -110,6 +123,8 @@ export const useCardsStore = defineStore('cards', () => {
     currentBoard,
     boardError,
     runTick,
+    activityByCard,
+    appendActivity,
     loadBoard,
     fetchAll,
     setViewingArchived,

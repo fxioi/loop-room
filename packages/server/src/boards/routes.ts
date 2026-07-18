@@ -1,7 +1,7 @@
 import { updateBoardSchema, createCardSchema } from '@loop-room/shared'
 import { Hono } from 'hono'
 import * as cardStore from '../cards/store'
-import { maybeDispatch } from '../runner/engine'
+import { maybeDispatch, notifyCard } from '../runner/engine'
 import * as store from './store'
 
 export const boardsApi = new Hono()
@@ -48,5 +48,7 @@ export const boardsApi = new Hono()
     if (!parsed.success) {
       return c.json({ error: 'Validation failed', issues: parsed.error.issues }, 400)
     }
-    return c.json(cardStore.insertCard(c.req.param('boardId'), parsed.data), 201)
+    const card = cardStore.insertCard(c.req.param('boardId'), parsed.data)
+    notifyCard(card.id)
+    return c.json(card, 201)
   })

@@ -5,8 +5,8 @@ import { storeToRefs } from 'pinia'
 import { computed, onMounted, onUnmounted, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { api } from '@/api/client'
+import CardDetailModal from '@/components/CardDetailModal.vue'
 import CardFormModal from '@/components/CardFormModal.vue'
-import CardRunModal from '@/components/CardRunModal.vue'
 import { useCardsStore } from '@/stores/cards'
 import { useTopbarStore } from '@/stores/topbar'
 
@@ -57,6 +57,7 @@ onMounted(async () => {
       }
       if (event.type === 'iteration') store.runTick++
       if (event.type === 'notice') pushToast(event.message, 'notice')
+      if (event.type === 'activity') store.appendActivity(event.cardId, event.lines)
     }
   }
 })
@@ -166,14 +167,18 @@ function clearDrag(): void {
 /* ---------- modal ---------- */
 
 const formTarget = shallowRef<Card | 'create' | null>(null)
-const runTarget = shallowRef<Card | null>(null)
+const detailTarget = shallowRef<Card | null>(null)
 const startingRun = shallowRef<string | null>(null)
 const runError = shallowRef<string | null>(null)
 
 function openCard(card: Card): void {
   if (viewingArchived.value) return
-  if (card.status === 'backlog' || card.status === 'ready') formTarget.value = card
-  else runTarget.value = card
+  detailTarget.value = card
+}
+
+function onEditSpec(cardId: string): void {
+  const card = store.cards.find((c) => c.id === cardId)
+  if (card) formTarget.value = card
 }
 
 async function startRun(card: Card, event: MouseEvent): Promise<void> {
@@ -314,7 +319,12 @@ async function startRun(card: Card, event: MouseEvent): Promise<void> {
     @close="formTarget = null"
   />
 
-  <CardRunModal v-if="runTarget" :card="runTarget" @close="runTarget = null" />
+  <CardDetailModal
+    v-if="detailTarget"
+    :card-id="detailTarget.id"
+    @close="detailTarget = null"
+    @edit="onEditSpec"
+  />
 
   <div class="toast-stack">
     <div

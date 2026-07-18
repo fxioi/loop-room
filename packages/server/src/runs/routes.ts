@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { streamSSE } from 'hono/streaming'
 import * as cards from '../cards/store'
-import { abortRun, getRunDetail, reconcileRuns, RunRejected, startRun, subscribe } from '../runner/engine'
+import { abortRun, getActivityLines, getRunDetail, notifyCard, reconcileRuns, RunRejected, startRun, subscribe } from '../runner/engine'
 
 export function reconcileAtBoot(): void {
   reconcileRuns()
@@ -25,6 +25,7 @@ export const runsApi = new Hono()
     return c.body(null, 204)
   })
   .get('/:id/run', (c) => c.json(getRunDetail(c.req.param('id'))))
+  .get('/:id/activity', (c) => c.json({ lines: getActivityLines(c.req.param('id')) }))
 
 export const boardEventsApi = new Hono().get('/:boardId/events', (c) => {
   const boardId = c.req.param('boardId')
@@ -51,5 +52,6 @@ export const completeApi = new Hono().post('/:id/complete', (c) => {
     return c.json({ error: `Card must be in review (currently ${card.status})` }, 409)
   }
   cards.setCardStatus(card.id, 'done')
+  notifyCard(card.id)
   return c.json(cards.getCard(card.id))
 })

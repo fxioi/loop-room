@@ -189,17 +189,13 @@ export async function startRun(cardId: string): Promise<Run> {
   return getRunById(runId) as Run
 }
 
-/** Human abort: RPC abort, then the stdin dead-man switch finishes the job. */
+/** Human abort: fire the RPC abort without awaiting it, then kill. Awaiting
+ * the response first can deadlock when the session never answers (LR-H2). */
 export async function abortRun(cardId: string): Promise<boolean> {
   const controller = activeRuns.get(cardId)
   if (!controller) return false
   controller.abortRequested = true
-  try {
-    await controller.session?.abort()
-  }
-  catch {
-    // session may already be gone; kill() below still applies
-  }
+  void controller.session?.abort().catch(() => undefined)
   void controller.session?.kill()
   return true
 }
@@ -249,31 +245,27 @@ export function reconcileRuns(): void {
 
 const dispatching = new Set<string>()
 
-interface LatestRun {
-  status: string
-  ended_at: string | null
+/**
+ * Cards whose latest settle was aborted/error are barred from auto-dispatch
+ * until a human moves them to ready (clearAutoSkip). Timestamp heuristics
+ * cannot separate settle from a human requeue — both bump updated_at — so
+ * the signal lives here, in memory. Manual Run bypasses it intentionally.
+ */
+const autoSkip = new Set<string>()
+
+/** Called by the move route when a human moves a card to ready. */
+export function clearAutoSkip(cardId: string): void {
+  autoSkip.delete(cardId)
 }
 
-/**
- * Cards whose latest run aborted or errored are ineligible until a human
- * requeues them (card.updated_at newer than the run's end). Without this,
- * abort is instantly undone (LR-H4) and errors hot-loop (LR-H5).
- */
+/** Eligibility: ready, has verifier, and not auto-skipped (LR-H4/LR-H5). */
 function isEligible(card: Card): boolean {
-  if (card.status !== 'ready' || card.doneCondition.length === 0) return false
-  const latest = db
-    .query('SELECT status, ended_at FROM runs WHERE card_id = ? ORDER BY started_at DESC LIMIT 1')
-    .get(card.id) as LatestRun | null | undefined
-  if (!latest) return true
-  if (latest.status !== 'aborted' && latest.status !== 'error') return true
-  return latest.ended_at !== null && card.updatedAt > latest.ended_at
+  return (
+    card.status === 'ready' &&
+    card.doneCondition.length > 0 &&
+    !autoSkip.has(card.id)
+  )
 }
-
-/**
- * Event-driven serial dispatcher: when a board has auto-dispatch on and no
- * active run, the top eligible ready card starts a run. Cards without
- * verifiers are skipped by design — they can never auto-run.
- */
 export async function maybeDispatch(boardId: string): Promise<void> {
   const board = boards.getBoard(boardId)
   if (!board || !board.autoDispatch || board.archivedAt) return
@@ -324,6 +316,7 @@ async function execute(
 
   const settle = (outcome: RunOutcome, reason: string | null, next: CardStatus): void => {
     finishRun(runId, outcome, reason, tokensSeen)
+    if (outcome === 'aborted' || outcome === 'error') autoSkip.add(card.id)
     cards.setCardStatus(card.id, next)
     broadcastCard(card.id)
     broadcast(card.boardId, { type: 'iteration', cardId: card.id })
@@ -345,7 +338,6 @@ async function execute(
       broadcast(card.boardId, { type: 'activity', cardId: card.id, lines: batch })
     })
     controller.activity = activity
-    const flushTimer = setInterval(() => activity.tick(), 300)
     session = await RpcSession.start(cwd, {
       onEvent: (event) => {
         lastEventAt = Date.now()
@@ -358,6 +350,8 @@ async function execute(
     db.query('UPDATE runs SET pid = ? WHERE id = ?').run(session.pid, runId)
     activity.push('sys', `run started · pid ${session.pid} · ${cwd}`)
     await session.newSession()
+    // LR-L1: create the flush timer only after a successful start.
+    const flushTimer = setInterval(() => activity.tick(), 300)
 
     // Watchdog: silence while the agent holds the floor means a hang.
     // Verifier runs and state probes are legitimately agent-silent phases,
@@ -421,6 +415,8 @@ async function execute(
       activity.push('sys', `verifier: ${card.doneCondition.join(' && ')}`)
 
       const result = await verify(card.doneCondition, cwd)
+      // LR-H2: an abort issued while the verifier ran must not be overridden.
+      if (controller.abortRequested) throw new Trip('__aborted__')
       db.query(
         'UPDATE iterations SET agent_output = ?, exit_code = ?, verifier_output = ?, tokens = ?, ended_at = ? WHERE id = ?',
       ).run(

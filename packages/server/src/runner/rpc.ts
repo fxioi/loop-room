@@ -25,6 +25,7 @@ export class RpcSession {
     this.stdin = proc.stdin
     void this.pump(handlers)
     this.proc.exited.then((code) => {
+      this.readyReject(new Error(`omp exited before ready (code ${code})`))
       for (const p of this.pending.values()) {
         p.reject(new Error(`omp exited (code ${code})`))
       }
@@ -49,17 +50,35 @@ export class RpcSession {
       env: process.env,
     })
     const session = new RpcSession(proc, handlers)
-    await session.waitReady()
+    try {
+      await session.waitReady()
+    }
+    catch (error) {
+      await session.kill()
+      throw error
+    }
     return session
   }
 
   private readyResolve!: () => void
-  private readonly readyPromise = new Promise<void>((resolve) => {
+  private readyReject!: (error: Error) => void
+  private readonly readyPromise = new Promise<void>((resolve, reject) => {
     this.readyResolve = resolve
+    this.readyReject = reject
   })
 
+  /** LR-H1: omp may start yet never print the ready frame — bound the wait. */
   private waitReady(): Promise<void> {
-    return this.readyPromise
+    const timeoutMs = Number(process.env.LOOP_READY_TIMEOUT_MS ?? 30_000)
+    return Promise.race([
+      this.readyPromise,
+      new Promise<never>((_, reject) => {
+        setTimeout(
+          () => reject(new Error(`omp ready timeout after ${timeoutMs}ms`)),
+          timeoutMs,
+        )
+      }),
+    ])
   }
 
   private async pump(handlers: RpcEventHandlers): Promise<void> {
@@ -155,7 +174,8 @@ export class RpcSession {
 
   /**
    * Stop chain: close stdin (omp exits on its dead-man switch), then
-   * taskkill /T /F as the last resort for the whole tree.
+   * taskkill /T /F as the last resort for the whole tree. Never awaits
+   * process exit indefinitely.
    */
   async kill(): Promise<void> {
     try {
@@ -178,7 +198,10 @@ export class RpcSession {
       catch {
         this.proc.kill()
       }
-      await this.proc.exited.catch(() => undefined)
+      await Promise.race([
+        this.proc.exited,
+        new Promise<void>((resolve) => setTimeout(resolve, 3000)),
+      ]).catch(() => undefined)
     }
   }
 }

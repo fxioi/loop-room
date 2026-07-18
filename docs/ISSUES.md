@@ -15,14 +15,19 @@ Status: `[ ]` open · `[x]` fixed · `[~]` deferred/wontfix.
 
 ## High
 
-- [ ] **LR-H1** `RpcSession.waitReady()` has no timeout: an omp that starts
+- [x] **LR-H1** `RpcSession.waitReady()` has no timeout: an omp that starts
   but never prints the ready frame hangs the run forever, before the watchdog
   or any budget exists, leaving the card stuck in running and abort useless.
-  `packages/server/src/runner/rpc.ts`. Fix: race ready against a 30s timeout.
-- [ ] **LR-H2** Abort is ignored during the verify phase: the loop awaits the
+  `packages/server/src/runner/rpc.ts`. Fix: race ready against a 30s timeout
+  (`LOOP_READY_TIMEOUT_MS` override), reject on early exit, kill on failure.
+  Verified with `OMP_BIN=cmd`: run errors in 3s, card back to ready.
+- [x] **LR-H2** Abort is ignored during the verify phase: the loop awaits the
   verifier without an abort check, so a passing verify after a user abort
   settles `passed` and moves the card to review anyway.
-  `packages/server/src/runner/engine.ts`. Fix: abort checkpoints around verify.
+  `packages/server/src/runner/engine.ts`. Fix: abort checkpoint after verify,
+  and abortRun no longer awaits the RPC abort response (that await could
+  deadlock the kill path — found and fixed during verification). Verified
+  with a slow verifier: abort during verify settles aborted/ready.
 - [ ] **LR-H3** Entities can be archived with active runs: the card vanishes
   from its board while the run keeps mutating its status (breaking the
   archived-is-read-only contract), and a pass strands it in review where

@@ -2,7 +2,8 @@ import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { Database } from 'bun:sqlite'
 
-const dataDir = resolve(import.meta.dir, '../data')
+// Overridable for tests and fresh-database checks.
+const dataDir = process.env.LOOP_ROOM_DATA_DIR ?? resolve(import.meta.dir, '../data')
 mkdirSync(dataDir, { recursive: true })
 
 export const db = new Database(resolve(dataDir, 'loop-room.db'), { create: true })
@@ -29,12 +30,6 @@ if (!projectColumns.some((col) => col.name === 'archived_at')) {
   db.run('ALTER TABLE projects ADD COLUMN archived_at TEXT')
 }
 
-// Migration: boards gained auto_dispatch with the dispatcher (P2).
-const boardColumns = db.query('PRAGMA table_info(boards)').all() as { name: string }[]
-if (boardColumns.length > 0 && !boardColumns.some((col) => col.name === 'auto_dispatch')) {
-  db.run('ALTER TABLE boards ADD COLUMN auto_dispatch INTEGER NOT NULL DEFAULT 0')
-}
-
 db.run(`
   CREATE TABLE IF NOT EXISTS boards (
     id TEXT PRIMARY KEY,
@@ -46,6 +41,14 @@ db.run(`
     updated_at TEXT NOT NULL
   )
 `)
+
+// Migration: boards gained auto_dispatch with the dispatcher (P2).
+// Must run AFTER the CREATE above — on fresh databases the table does not
+// exist yet, so an earlier check would skip the ALTER forever (LR-C1).
+const boardColumns = db.query('PRAGMA table_info(boards)').all() as { name: string }[]
+if (!boardColumns.some((col) => col.name === 'auto_dispatch')) {
+  db.run('ALTER TABLE boards ADD COLUMN auto_dispatch INTEGER NOT NULL DEFAULT 0')
+}
 db.run('CREATE INDEX IF NOT EXISTS idx_boards_project ON boards(project_id)')
 
 db.run(`

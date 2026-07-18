@@ -6,10 +6,12 @@ Status: `[ ]` open · `[x]` fixed · `[~]` deferred/wontfix.
 
 ## Critical
 
-- [ ] **LR-C1** Fresh databases never get `boards.auto_dispatch`: its guarded
+- [x] **LR-C1** Fresh databases never get `boards.auto_dispatch`: its guarded
   ALTER runs before `CREATE TABLE boards`, so the column check always passes
   empty on new installs and the table is created without the column.
   `packages/server/src/db.ts`. Fix: run the migration after the CREATE.
+  Verified on a fresh data dir (`LOOP_ROOM_DATA_DIR`): column present,
+  PATCH autoDispatch 200.
 
 ## High
 

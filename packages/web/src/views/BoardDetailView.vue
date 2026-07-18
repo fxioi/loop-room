@@ -36,10 +36,22 @@ watch(
 
 onMounted(async () => {
   await store.loadBoard(boardId)
+  // LR-M1: the view may unmount during these awaits; bail out quietly.
+  if (disposed) return
   if (store.currentBoard) {
     project.value = await api.getProject(store.currentBoard.projectId).catch(() => null)
+    if (disposed) return
     void store.fetchAll(boardId)
     events = new EventSource(`/api/boards/${boardId}/events`)
+    events.onopen = () => {
+      sseDown.value = false
+      // Resync after a reconnect: events emitted during the gap are lost.
+      if (everOpened) void store.fetchAll(boardId, true)
+      everOpened = true
+    }
+    events.onerror = () => {
+      sseDown.value = true
+    }
     events.onmessage = (message) => {
       let event: BoardEvent
       try {
@@ -54,6 +66,12 @@ onMounted(async () => {
         if (event.card.status === 'blocked' && before?.status !== 'blocked') {
           pushToast(`Blocked: ${event.card.title}`, 'blocked')
         }
+        // Settled cards no longer need their stream buffer (LR-M9).
+        if (before &&
+            (before.status === 'running' || before.status === 'verifying') &&
+            event.card.status !== 'running' && event.card.status !== 'verifying') {
+          store.pruneActivity(event.card.id)
+        }
       }
       if (event.type === 'iteration') store.runTick++
       if (event.type === 'notice') pushToast(event.message, 'notice')
@@ -63,9 +81,15 @@ onMounted(async () => {
 })
 
 let events: EventSource | null = null
+let disposed = false
+let everOpened = false
+const sseDown = shallowRef(false)
 onUnmounted(() => {
+  disposed = true
   events?.close()
   events = null
+  store.invalidateBoard()
+  store.pruneActivity()
 })
 
 /* ---------- toasts ---------- */
@@ -106,12 +130,19 @@ const dragging = shallowRef<Card | null>(null)
 const dropIndex = shallowRef<number | null>(null)
 const dropStatus = shallowRef<CardStatus | null>(null)
 
-function canDrag(): boolean {
-  return !viewingArchived.value
+function canDrag(card?: Card): boolean {
+  // Runner-owned statuses are not draggable; blocked/review requeue via the
+  // detail modal so drops can never hit a silent 409 (LR-M8).
+  if (viewingArchived.value) return false
+  if (!card) return true
+  return card.status === 'backlog' || card.status === 'ready'
 }
 
 function onDragStart(card: Card, event: DragEvent): void {
-  if (!canDrag()) return
+  if (!canDrag(card)) {
+    event.preventDefault()
+    return
+  }
   dragging.value = card
   event.dataTransfer?.setData('text/plain', card.id)
   if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move'
@@ -152,10 +183,14 @@ async function onDrop(status: CardStatus, event: DragEvent): Promise<void> {
     if (index > currentIndex) index -= 1
     if (index === currentIndex) return
   }
-  await store.move(boardId, card.id, {
-    status: status as 'backlog' | 'ready',
-    index,
-  })
+  await store
+    .move(boardId, card.id, {
+      status: status as 'backlog' | 'ready',
+      index,
+    })
+    .catch((e) => {
+      runError.value = e instanceof Error ? e.message : String(e)
+    })
 }
 
 function clearDrag(): void {
@@ -278,7 +313,7 @@ async function startRun(card: Card, event: MouseEvent): Promise<void> {
             'drop-before':
               dropStatus === status && dropIndex === i && dragging?.id !== card.id,
           }"
-          :draggable="canDrag()"
+          :draggable="canDrag(card)"
           @dragstart="onDragStart(card, $event)"
           @dragend="clearDrag"
           @click="openCard(card)"
@@ -336,6 +371,10 @@ async function startRun(card: Card, event: MouseEvent): Promise<void> {
     >
       {{ toast.text }}
     </div>
+  </div>
+
+  <div v-if="sseDown" class="sse-banner">
+    Live connection lost — retrying…
   </div>
 
   <div v-if="runError" class="run-error" @click="runError = null">
@@ -445,6 +484,20 @@ async function startRun(card: Card, event: MouseEvent): Promise<void> {
   background: rgb(235 87 87 / 0.12);
   border-color: rgb(235 87 87 / 0.4);
   color: var(--red);
+}
+
+.sse-banner {
+  position: fixed;
+  top: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border-radius: 9999px;
+  background: rgb(235 87 87 / 0.12);
+  border: 1px solid rgb(235 87 87 / 0.4);
+  color: var(--red);
+  font-size: 12px;
+  z-index: 40;
 }
 
 .empty {

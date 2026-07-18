@@ -6,6 +6,7 @@ import type {
   MoveCardInput,
   UpdateCardInput,
 } from '@loop-room/shared'
+import { CARD_STATUSES } from '@loop-room/shared'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { api } from '@/api/client'
@@ -96,11 +97,51 @@ export const useCardsStore = defineStore('cards', () => {
     }
   }
 
-  /** Upserts a card pushed over SSE into the local list. */
+  /** Backlog seeding replaces rather than appends (LR-M3). */
+  function setActivity(cardId: string, lines: ActivityLine[]): void {
+    activityByCard.value = { ...activityByCard.value, [cardId]: lines }
+  }
+
+  /** Prune stream memory: one card on settle, everything on view unmount (LR-M9). */
+  function pruneActivity(cardId?: string): void {
+    if (cardId) {
+      const next = { ...activityByCard.value }
+      delete next[cardId]
+      activityByCard.value = next
+    }
+    else {
+      activityByCard.value = {}
+    }
+  }
+
+  /** Drops the fetch cache so the next mount refetches (LR-M1). */
+  function invalidateBoard(): void {
+    loadedKey = null
+  }
+
+  /** Upserts a card pushed over SSE, respecting the active/archived view
+   * and keeping (status, position) order when they change (LR-M2, LR-L4). */
   function upsertCard(card: Card): void {
+    const belongsHere = viewingArchived.value === (card.archivedAt !== null)
     const index = cards.value.findIndex((c) => c.id === card.id)
-    if (index >= 0) cards.value = cards.value.map((c) => (c.id === card.id ? card : c))
-    else if (!viewingArchived.value) cards.value = [...cards.value, card]
+    if (!belongsHere) {
+      if (index >= 0) cards.value = cards.value.filter((c) => c.id !== card.id)
+      return
+    }
+    if (index >= 0) {
+      const prev = cards.value[index]
+      cards.value = cards.value.map((c) => (c.id === card.id ? card : c))
+      if (prev && (prev.status !== card.status || prev.position !== card.position)) {
+        cards.value = [...cards.value].sort(
+          (a, b) =>
+            CARD_STATUSES.indexOf(a.status) - CARD_STATUSES.indexOf(b.status) ||
+            a.position - b.position,
+        )
+      }
+    }
+    else {
+      cards.value = [...cards.value, card]
+    }
   }
 
   async function setAutoDispatch(flag: boolean): Promise<void> {
@@ -125,6 +166,9 @@ export const useCardsStore = defineStore('cards', () => {
     runTick,
     activityByCard,
     appendActivity,
+    setActivity,
+    pruneActivity,
+    invalidateBoard,
     loadBoard,
     fetchAll,
     setViewingArchived,

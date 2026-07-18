@@ -1,15 +1,24 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted } from 'vue'
+import { modalStack } from './modalStack'
 
 defineProps<{ title: string; wide?: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 
+const self = Symbol('modal')
+
 function onKeydown(e: KeyboardEvent): void {
-  if (e.key === 'Escape') emit('close')
+  if (e.key === 'Escape' && modalStack.isTop(self)) emit('close')
 }
 
-onMounted(() => window.addEventListener('keydown', onKeydown))
-onUnmounted(() => window.removeEventListener('keydown', onKeydown))
+onMounted(() => {
+  modalStack.push(self)
+  window.addEventListener('keydown', onKeydown)
+})
+onUnmounted(() => {
+  modalStack.remove(self)
+  window.removeEventListener('keydown', onKeydown)
+})
 </script>
 
 <template>

@@ -34,10 +34,16 @@ watch(runTick, () => void refresh())
 onMounted(async () => {
   await refresh()
   // Seed the live backlog once when opening mid-run; SSE appends from here.
+  // Replace, don't append — the board view may already hold a prefix (LR-M3).
   if (detail.value.run?.status === 'active') {
     const backlog = await api.getActivity(props.cardId).catch(() => ({ lines: [] }))
-    if (backlog.lines.length > 0) store.appendActivity(props.cardId, backlog.lines)
+    if (backlog.lines.length > 0) store.setActivity(props.cardId, backlog.lines)
   }
+})
+
+// LR-M6: the card leaving the store (archived/moved elsewhere) closes us.
+watch(card, (current) => {
+  if (!current) emit('close')
 })
 
 const isActive = computed(() => detail.value.run?.status === 'active')

@@ -52,12 +52,16 @@ Status: `[ ]` open · `[x]` fixed · `[~]` deferred/wontfix.
 
 ## Medium
 
-- [ ] **LR-M1** SSE resilience: no resync on reconnect, no disconnect banner,
+- [x] **LR-M1** SSE resilience: no resync on reconnect, no disconnect banner,
   stale `loadedKey` served on revisit, EventSource leaks when the view
   unmounts during async mount. `stores/cards.ts`, `BoardDetailView.vue`.
-- [ ] **LR-M2** `upsertCard` ignores `archivedAt`: cards archived elsewhere
+  Fix: onopen forced refetch + onerror banner, invalidateBoard on unmount,
+  disposed guards around async mount.
+- [x] **LR-M2** `upsertCard` ignores `archivedAt`: cards archived elsewhere
   stay as actionable ghosts in the active column. `stores/cards.ts`.
-- [ ] **LR-M3** Live stream duplication: SSE-streamed prefix plus the backlog
+  Fix: upsert drops cards that do not belong to the current view, and
+  re-sorts on status/position change.
+- [x] **LR-M3** Live stream duplication: SSE-streamed prefix plus the backlog
   seed shows every line twice. Fix: seed replaces instead of appending.
 - [ ] **LR-M4** Same-failure breaker is fragile: the signature includes raw
   output tails, so volatile content (timings, durations) defeats the ×3 trip.
@@ -65,14 +69,18 @@ Status: `[ ]` open · `[x]` fixed · `[~]` deferred/wontfix.
 - [ ] **LR-M5** `contextUsage.percent` scale is unverified; the 0.8 context
   hygiene threshold may fire early or never. Fix: compute usage as
   tokens/contextWindow instead. `runner/engine.ts`, `runner/rpc.ts`.
-- [ ] **LR-M6** CardDetailModal vanishes without emitting close when its card
+- [x] **LR-M6** CardDetailModal vanishes without emitting close when its card
   leaves the store mid-view; parent target stays mounted and refetching.
-- [ ] **LR-M7** ESC closes both stacked modals instead of the topmost.
-  `components/AppModal.vue`.
+  Fix: watch the card and emit close when it becomes null.
+- [x] **LR-M7** ESC closes both stacked modals instead of the topmost.
+  `components/AppModal.vue`. Fix: module-level modal stack registry.
+- [x] **LR-M8** Runner-owned cards are draggable into silent 409s; drop has
+  no error surface. Fix: draggable limited to backlog/ready, drop errors
+  surface as a toast.
 - [ ] **LR-M8** Runner-owned cards are draggable into silent 409s; drop has
   no error surface. `views/BoardDetailView.vue`.
-- [ ] **LR-M9** `activityByCard` grows unbounded: keys are never pruned after
-  runs settle or views unmount. `stores/cards.ts`.
+- [x] **LR-M9** `activityByCard` grows unbounded: keys are never pruned after
+  runs settle or views unmount. Fix: prune on settle and on unmount.
 
 ## Low
 

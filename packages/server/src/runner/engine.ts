@@ -205,6 +205,24 @@ export function getActivityLines(cardId: string): ActivityLine[] {
   return activeRuns.get(cardId)?.activity?.backlog() ?? []
 }
 
+/** Archive guards (LR-H3): refuse to shelve anything with a live run. */
+export function hasActiveRun(cardId: string): boolean {
+  return activeRuns.has(cardId)
+}
+
+export function boardHasActiveRun(boardId: string): boolean {
+  return activeBoards.has(boardId)
+}
+
+export function projectHasActiveRun(projectId: string): boolean {
+  for (const cardId of activeRuns.keys()) {
+    const card = cards.getCard(cardId)
+    const board = card ? boards.getBoard(card.boardId) : null
+    if (board?.projectId === projectId) return true
+  }
+  return false
+}
+
 export function getRunDetail(cardId: string): { run: Run | null; iterations: Iteration[] } {
   const runRow = db
     .query('SELECT * FROM runs WHERE card_id = ? ORDER BY started_at DESC LIMIT 1')

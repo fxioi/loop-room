@@ -174,9 +174,10 @@ export function moveCard(id: string, input: MoveCardInput): Card | null | 'inval
   return getCard(id)
 }
 
-/** Direct status write used by the loop engine; broadcasts stay in the engine. */
+/** Direct status write used by the loop engine; broadcasts stay in the engine.
+ * Archived cards are read-only — the guard is defense in depth (LR-H3). */
 export function setCardStatus(id: string, status: CardStatus): void {
-  db.query('UPDATE cards SET status = ?, updated_at = ? WHERE id = ?').run(
+  db.query('UPDATE cards SET status = ?, updated_at = ? WHERE id = ? AND archived_at IS NULL').run(
     status,
     new Date().toISOString(),
     id,

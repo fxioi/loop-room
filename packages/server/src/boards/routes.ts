@@ -1,7 +1,7 @@
 import { updateBoardSchema, createCardSchema } from '@loop-room/shared'
 import { Hono } from 'hono'
 import * as cardStore from '../cards/store'
-import { maybeDispatch, notifyCard } from '../runner/engine'
+import { boardHasActiveRun, maybeDispatch, notifyCard } from '../runner/engine'
 import * as store from './store'
 
 export const boardsApi = new Hono()
@@ -22,6 +22,9 @@ export const boardsApi = new Hono()
     return c.json(board)
   })
   .post('/:id/archive', (c) => {
+    if (boardHasActiveRun(c.req.param('id'))) {
+      return c.json({ error: 'Cannot archive a board with an active run' }, 409)
+    }
     const board = store.archiveBoard(c.req.param('id'))
     if (!board) return c.json({ error: 'Board not found' }, 404)
     return c.json(board)

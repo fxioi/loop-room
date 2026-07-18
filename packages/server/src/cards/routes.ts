@@ -1,6 +1,6 @@
 import { moveCardSchema, updateCardSchema } from '@loop-room/shared'
 import { Hono } from 'hono'
-import { clearAutoSkip, maybeDispatch, notifyCard } from '../runner/engine'
+import { clearAutoSkip, hasActiveRun, maybeDispatch, notifyCard } from '../runner/engine'
 import * as store from './store'
 
 export const cardsApi = new Hono()
@@ -36,6 +36,9 @@ export const cardsApi = new Hono()
     return c.json(card)
   })
   .post('/:id/archive', (c) => {
+    if (hasActiveRun(c.req.param('id'))) {
+      return c.json({ error: 'Cannot archive a card with an active run' }, 409)
+    }
     const card = store.archiveCard(c.req.param('id'))
     if (!card) return c.json({ error: 'Card not found' }, 404)
     notifyCard(card.id)

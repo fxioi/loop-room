@@ -28,11 +28,12 @@ Status: `[ ]` open · `[x]` fixed · `[~]` deferred/wontfix.
   and abortRun no longer awaits the RPC abort response (that await could
   deadlock the kill path — found and fixed during verification). Verified
   with a slow verifier: abort during verify settles aborted/ready.
-- [ ] **LR-H3** Entities can be archived with active runs: the card vanishes
+- [x] **LR-H3** Entities can be archived with active runs: the card vanishes
   from its board while the run keeps mutating its status (breaking the
   archived-is-read-only contract), and a pass strands it in review where
   complete 404s. Same hole for boards/projects with active descendant runs.
-  Fix: 409 on archive with active runs + archived guard in setCardStatus.
+  Fix: 409 on archive with active runs (all three levels) + archived guard
+  in setCardStatus. Verified: 409 x3 mid-run, 200 after settle.
 - [x] **LR-H4** Abort is undone by the dispatcher: on auto-dispatch boards,
   settling `aborted` back to ready makes maybeDispatch immediately restart
   the same card. Fix: dispatcher skips cards whose latest run aborted/errored

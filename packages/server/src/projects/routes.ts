@@ -1,6 +1,7 @@
 import { createBoardSchema, createProjectSchema, updateProjectSchema } from '@loop-room/shared'
 import { Hono } from 'hono'
 import * as boardStore from '../boards/store'
+import { projectHasActiveRun } from '../runner/engine'
 import * as store from './store'
 
 export const projectsApi = new Hono()
@@ -29,6 +30,9 @@ export const projectsApi = new Hono()
     return c.json(project)
   })
   .post('/:id/archive', (c) => {
+    if (projectHasActiveRun(c.req.param('id'))) {
+      return c.json({ error: 'Cannot archive a project with an active run' }, 409)
+    }
     const project = store.archiveProject(c.req.param('id'))
     if (!project) return c.json({ error: 'Project not found' }, 404)
     return c.json(project)
